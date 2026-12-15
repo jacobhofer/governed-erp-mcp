@@ -1,0 +1,195 @@
+"""Run the AP intake agent on invoices with the Claude Agent SDK.
+
+    python -m agent.run_intake samples/invoices/clean_email.txt
+    python -m agent.run_intake samples/invoices/*.txt --data-dir data
+
+Everything about the agent comes from the registry's ap_intake workflow: model,
+prompt file, tools, turn limit and budget. The agent gets the governed MCP
+server over stdio and nothing else:
+
+  * built-in tools off (tools=[]), strict_mcp_config=True, setting_sources=[]
+  * allowed_tools is exactly the workflow's tools; permission_mode "dontAsk"
+    denies anything else without asking
+  * a PreToolUse hook denies any tool outside the registry, as a second check
+  * max_budget_usd and max_turns from the registry
+  * output_format with the JSON schema for the final answer
+
+Each run's tool calls, turns, cost and answer are saved to data/runs/.
+Needs ANTHROPIC_API_KEY (or a Claude Code login). Tests do not call the model.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, AsyncIterator, Callable
+
+from claude_agent_sdk import (
+    AssistantMessage,
+    ClaudeAgentOptions,
+    HookMatcher,
+    ResultMessage,
+    ToolResultBlock,
+    ToolUseBlock,
+    UserMessage,
+    query,
+)
+
+from governed_erp_mcp.config import Settings
+from governed_erp_mcp.intake import INTAKE_OUTPUT_SCHEMA, wrap_invoice
+from governed_erp_mcp.masking import mask
+from governed_erp_mcp.registry import Registry, WorkflowSpec, load_registry
+
+WORKFLOW = "ap_intake"
+SERVER_NAME = "erp"
+
+
+def mcp_tool_names(workflow: WorkflowSpec) -> list[str]:
+    """Agent SDK names for the workflow's tools: mcp__<server>__<tool>."""
+    return [f"mcp__{SERVER_NAME}__{tool}" for tool in workflow.tools]
+
+
+def make_registry_guard(allowed: set[str], workflow: str = WORKFLOW) -> Callable[..., Any]:
+    """PreToolUse hook: deny any tool that is not in the workflow's registry entry."""
+
+    async def guard(input_data: dict[str, Any], tool_use_id: str | None, context: Any) -> dict[str, Any]:
+        name = input_data.get("tool_name", "")
+        if name in allowed:
+            return {}
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": f"{name} is not in the {workflow} workflow in registry.yaml.",
+            }
+        }
+
+    return guard
+
+
+def server_env(settings: Settings, registry: Registry, backend: str) -> dict[str, str]:
+    env = {
+        "GEM_DATA_DIR": str(settings.data_dir),
+        "GEM_BACKEND": backend,
+        "GEM_REGISTRY": str(registry.path),
+        "GEM_KNOWLEDGE_DIR": str(settings.knowledge_dir),
+        "GEM_ACTOR": f"agent:{WORKFLOW}",
+    }
+    if settings.today_override:
+        env["GEM_TODAY"] = settings.today_override.isoformat()
+    if backend == "acumatica":
+        env.update({k: v for k, v in os.environ.items() if k.startswith("GEM_ACUMATICA_")})
+    return env
+
+
+def build_options(settings: Settings, registry: Registry, *, backend: str = "mock") -> ClaudeAgentOptions:
+    workflow = registry.workflow(WORKFLOW)
+    prompt_path = registry.prompt_path(workflow)
+    allowed = mcp_tool_names(workflow)
+    server = {
+        "type": "stdio",
+        "command": sys.executable,
+        "args": ["-m", "governed_erp_mcp", "--role", workflow.role, "--workflow", WORKFLOW],
+        "env": server_env(settings, registry, backend),
+    }
+    return ClaudeAgentOptions(
+        model=workflow.model,
+        system_prompt=prompt_path.read_text(encoding="utf-8"),
+        mcp_servers={SERVER_NAME: server},
+        tools=[],
+        strict_mcp_config=True,
+        setting_sources=[],
+        allowed_tools=allowed,
+        permission_mode="dontAsk",
+        hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[make_registry_guard(set(allowed))])]},
+        max_budget_usd=workflow.max_budget_usd,
+        max_turns=workflow.max_turns,
+        output_format={"type": "json_schema", "schema": INTAKE_OUTPUT_SCHEMA},
+    )
+
+
+async def collect_run(messages: AsyncIterator[Any], record: dict[str, Any]) -> dict[str, Any]:
+    """Fold the SDK message stream into a run record: tool calls, errors, turns, cost, answer."""
+    calls: dict[str, dict[str, Any]] = {}
+    async for message in messages:
+        if isinstance(message, AssistantMessage):
+            for block in message.content:
+                if isinstance(block, ToolUseBlock):
+                    call = {"id": block.id, "name": block.name, "input": mask(block.input), "is_error": None}
+                    calls[block.id] = call
+                    record["tool_calls"].append(call)
+        elif isinstance(message, UserMessage) and isinstance(message.content, list):
+            for block in message.content:
+                if isinstance(block, ToolResultBlock) and block.tool_use_id in calls:
+                    calls[block.tool_use_id]["is_error"] = bool(block.is_error)
+        elif isinstance(message, ResultMessage):
+            record.update(
+                subtype=message.subtype,
+                is_error=message.is_error,
+                turns=message.num_turns,
+                cost_usd=message.total_cost_usd,
+                duration_ms=message.duration_ms,
+                usage=message.usage,
+                permission_denials=mask(message.permission_denials or []),
+                answer=mask(message.structured_output) if message.structured_output is not None else None,
+                result_text=mask(message.result) if message.result else None,
+                errors=message.errors,
+            )
+    return record
+
+
+async def run_intake(
+    invoice_path: Path,
+    *,
+    settings: Settings,
+    registry: Registry,
+    backend: str = "mock",
+    query_fn: Callable[..., AsyncIterator[Any]] = query,
+) -> dict[str, Any]:
+    options = build_options(settings, registry, backend=backend)
+    text = invoice_path.read_text(encoding="utf-8")
+    record: dict[str, Any] = {
+        "workflow": WORKFLOW,
+        "model": options.model,
+        "invoice": str(invoice_path),
+        "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "max_budget_usd": options.max_budget_usd,
+        "tool_calls": [],
+    }
+    started = time.monotonic()
+    await collect_run(query_fn(prompt=wrap_invoice(text, source=invoice_path.name), options=options), record)
+    record["wall_s"] = round(time.monotonic() - started, 2)
+
+    settings.runs_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out = settings.runs_dir / f"{stamp}-{invoice_path.stem}.json"
+    out.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
+    record["saved_to"] = str(out)
+    return record
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Run the AP intake agent on one or more invoice text files.")
+    parser.add_argument("invoices", nargs="+", type=Path)
+    parser.add_argument("--backend", choices=["mock", "acumatica"], default=None)
+    parser.add_argument("--data-dir", type=Path)
+    args = parser.parse_args(argv)
+
+    settings = Settings.from_env(data_dir=args.data_dir.resolve() if args.data_dir else None)
+    registry = load_registry(settings.registry_path)
+    backend = args.backend or settings.backend
+    for path in args.invoices:
+        record = asyncio.run(run_intake(path, settings=settings, registry=registry, backend=backend))
+        cost = record.get("cost_usd")
+        print(f"{path.name}: turns={record.get('turns')} cost=${cost or 0:.4f} saved={record['saved_to']}")
+        print(json.dumps(record.get("answer") or record.get("result_text"), indent=2))
+
+
+if __name__ == "__main__":
+    main()

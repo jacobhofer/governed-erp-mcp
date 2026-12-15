@@ -88,10 +88,10 @@ class Conflict(BaseModel):
     values: dict[str, Any]  # doc_id -> value
 
     def describe(self, enforced: dict[str, Any] | None = None) -> str:
-        parts = ", ".join(f"{doc} says {value}" for doc, value in sorted(self.values.items()))
+        parts = ", ".join(f"{doc} says {fmt_value(value)}" for doc, value in sorted(self.values.items()))
         text = f"Conflict on {self.rule}: {parts}."
         if enforced and self.rule in enforced:
-            text += f" The server enforces {enforced[self.rule]}."
+            text += f" The server enforces {fmt_value(enforced[self.rule])}."
         return text
 
 
@@ -123,6 +123,13 @@ def _sections(body: str) -> list[tuple[str, str]]:
         if text:
             out.append((heading, text))
     return out
+
+
+def fmt_value(value: Any) -> str:
+    """5000.0 -> '5000', 2.5 -> '2.5', True -> 'True'."""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
 
 
 def _same_value(a: Any, b: Any) -> bool:
@@ -213,7 +220,8 @@ class KnowledgeBase:
             for rule, value in doc.meta.rules.items():
                 if rule in self.enforced and not _same_value(value, self.enforced[rule]):
                     out.append(
-                        f"{doc.meta.id} sets {rule} = {value} but the server enforces {self.enforced[rule]}"
+                        f"{doc.meta.id} sets {rule} = {fmt_value(value)} but the server enforces "
+                        f"{fmt_value(self.enforced[rule])}"
                     )
         return out
 
