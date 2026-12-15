@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "governed-erp-mcp"
+version = "0.1.0"
+description = "A governed MCP server for ERP accounts payable data, with a human approval gate, a hash-chained audit log and an AP intake agent."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.3,<3",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+agent = ["claude-agent-sdk>=0.2.190"]
+evals = ["inspect-ai>=0.3.290"]
+dev = [
+    "pytest>=8.3",
+    "claude-agent-sdk>=0.2.190",
+    "inspect-ai>=0.3.290",
+]
+
+[project.scripts]
+governed-erp-mcp = "governed_erp_mcp.server:main"
+apctl = "governed_erp_mcp.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/governed_erp_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+filterwarnings = [
+    "ignore::DeprecationWarning:inspect_ai.*",
+]

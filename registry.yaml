@@ -1,0 +1,93 @@
+# Tool registry for the governed ERP MCP server.
+#
+# Every tool the server can expose is listed here with an owner, read or write
+# access, the roles allowed to call it and an approval rule. The server only
+# registers the tools its role is allowed to call. The loader refuses this file
+# if a write tool does not require human approval, if a workflow uses a tool its
+# role cannot call, or if an MCP role is also listed as a human approver.
+
+version: 1
+
+# Values the server enforces. The policy docs in knowledge/ describe the same
+# numbers in words; `apctl knowledge check` reports any drift between the two.
+controls:
+  price_tolerance_pct: 2.0          # PRICE_VARIANCE when a unit price is off by more than this
+  controller_threshold_usd: 5000    # bills above this need `apctl approvals approve --role controller`
+
+# Roles an MCP server can run as (`governed-erp-mcp --role ...`).
+roles:
+  ap_agent:
+    description: AP intake agent. Reads vendors, POs and bills, runs the 3-way match and drafts bills for a person to approve.
+  support_agent:
+    description: Vendor support agent. Answers questions about vendors, POs and policy. Cannot see bills or the approval queue.
+
+# People who decide in apctl. These are never MCP roles, so no tool call can act as one.
+approvers:
+  ap_clerk:
+    description: Approves bills up to the controller threshold.
+    over_threshold: false
+  controller:
+    description: Approves bills of any amount.
+    over_threshold: true
+
+tools:
+  find_vendor:
+    description: Look up vendors by name or ID. Bank numbers come back masked to the last 4 digits.
+    owner: ap-operations
+    access: read
+    roles: [ap_agent, support_agent]
+    approval: none
+
+  get_purchase_order:
+    description: Read a purchase order with ordered, received and billed quantity per line.
+    owner: procurement
+    access: read
+    roles: [ap_agent, support_agent]
+    approval: none
+
+  find_bills:
+    description: Find posted bills and pending drafts for a vendor, invoice number or PO.
+    owner: ap-operations
+    access: read
+    roles: [ap_agent]
+    approval: none
+
+  three_way_match:
+    description: Run the deterministic 3-way match (invoice, PO, receipts) and return flags with severities.
+    owner: ap-operations
+    access: read
+    roles: [ap_agent]
+    approval: none
+
+  search_policy:
+    description: Search the AP policy docs. Returns cited chunks with owner and review date, plus stale and conflict warnings.
+    owner: finance-policy
+    access: read
+    roles: [ap_agent, support_agent]
+    approval: none
+
+  get_approval_status:
+    description: Read the status of a queued draft bill.
+    owner: ap-operations
+    access: read
+    roles: [ap_agent]
+    approval: none
+
+  draft_bill:
+    description: Queue a draft bill for a person to approve. Re-runs the match server-side. Never posts anything.
+    owner: ap-operations
+    access: write
+    roles: [ap_agent]
+    approval: human
+
+workflows:
+  ap_intake:
+    description: Read one invoice, check it against the ERP and policy, and queue exactly one draft bill for a person.
+    owner: ap-operations
+    role: ap_agent
+    model: claude-sonnet-5-5
+    prompt: prompts/ap_intake.md
+    tools: [find_vendor, get_purchase_order, find_bills, three_way_match, search_policy, draft_bill]
+    max_budget_usd: 0.50
+    max_turns: 20
+    review_by: 2027-06-30
