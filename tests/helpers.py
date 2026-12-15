@@ -27,3 +27,11 @@ def make_invoice(**overrides) -> Invoice:
     }
     data.update(overrides)
     return Invoice.model_validate(data)
+
+
+def draft(services, invoice: Invoice, recommendation: str = "approve", summary: str = "Test draft") -> str:
+    """Queue a draft through the real, audited draft_bill tool function."""
+    from governed_erp_mcp.server import audited, make_tools
+
+    fn = audited(services, "draft_bill", make_tools(services)["draft_bill"][0])
+    return fn(invoice=invoice, summary=summary, recommendation=recommendation)["approval_id"]

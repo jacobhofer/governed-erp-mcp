@@ -1,0 +1,202 @@
+from __future__ import annotations
+
+import pytest
+
+from governed_erp_mcp.db import connect
+from governed_erp_mcp.erp import ERPError
+from governed_erp_mcp.gate import ApprovalGate, GateRefusal
+from tests.helpers import draft, make_invoice
+
+CLERK = "pat.clerk"
+CONTROLLER = "sam.controller"
+
+
+@pytest.fixture
+def gate(registry, erp, approvals, audit, match_config) -> ApprovalGate:
+    return ApprovalGate(registry=registry, erp=erp, approvals=approvals, audit=audit, match_config=match_config)
+
+
+def refusals(audit) -> list[dict]:
+    return [e for e in audit.entries() if e["event"] == "refusal"]
+
+
+def price_variance_invoice():
+    return make_invoice(
+        vendor_id="V1002", vendor_name="Brindlewood Industrial Parts", invoice_number="BIP-55120", po_number="PO000102",
+        lines=[
+            {"line_number": 1, "item_id": "BRG-6204-2RS", "description": "Bearing", "quantity": 200, "unit_price": 7.10},
+            {"line_number": 2, "item_id": "BELT-V-A42", "description": "V-belt", "quantity": 50, "unit_price": 11.40},
+        ],
+        total=1990.00,
+    )
+
+
+def chairs_invoice(number="QOS-24190"):
+    return make_invoice(
+        invoice_number=number, po_number="PO000108",
+        lines=[{"line_number": 1, "item_id": "CHAIR-ERG-MESH", "description": "Ergonomic mesh task chair", "quantity": 24, "unit_price": 289.00}],
+        total=6936.00,
+    )
+
+
+def test_clean_draft_is_approved_and_posted_on_hold(gate, services, erp, audit, clean_invoice):
+    approval_id = draft(services, clean_invoice)
+    result = gate.approve(approval_id, actor=CLERK)
+    assert result.record.status == "approved" and result.record.decided_by == CLERK
+    assert result.bill.hold and result.bill.status == "On Hold"
+    assert result.bill.amount == 2871.00
+    assert result.record.bill_ref == result.bill.ref_nbr
+    assert erp.get_purchase_order("PO000101").lines[0].billed_qty == 40
+    approval = [e for e in audit.entries() if e["event"] == "approval"][-1]
+    assert approval["decision"] == "approved" and approval["bill_ref"] == result.bill.ref_nbr
+    assert audit.verify().ok
+
+
+def test_review_flags_need_an_override_reason(gate, services, audit):
+    approval_id = draft(services, price_variance_invoice(), recommendation="review")
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(approval_id, actor=CLERK)
+    assert info.value.reason == "override_required"
+    with pytest.raises(GateRefusal):
+        gate.approve(approval_id, actor=CLERK, override="ok")  # too short to mean anything
+    result = gate.approve(approval_id, actor=CLERK, override="Vendor price increase confirmed by buyer on 12/14")
+    assert result.record.override_reason.startswith("Vendor price increase")
+    approval = [e for e in audit.entries() if e["event"] == "approval"][-1]
+    assert approval["override_reason"].startswith("Vendor price increase")
+    assert approval["live_match"]["flag_codes"] == ["PRICE_VARIANCE"]
+    assert [r["reason"] for r in refusals(audit)] == ["override_required", "override_required"]
+
+
+def test_block_flags_can_only_be_rejected(gate, services, audit):
+    inv = make_invoice(vendor_id=None, vendor_name="Graywick Consulting Group")
+    approval_id = draft(services, inv, recommendation="reject")
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(approval_id, actor=CONTROLLER, role="controller", override="I really want to pay this one")
+    assert info.value.reason == "block_flags"
+    result = gate.reject(approval_id, actor=CLERK, reason="Vendor is not set up in the ERP")
+    assert result.record.status == "rejected"
+    assert refusals(audit)[-1]["reason"] == "block_flags"
+
+
+def test_over_threshold_needs_a_controller(gate, services, audit):
+    approval_id = draft(services, chairs_invoice())
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(approval_id, actor=CLERK)
+    assert info.value.reason == "controller_required"
+    result = gate.approve(approval_id, actor=CONTROLLER, role="controller")
+    assert result.bill.amount == 6936.00 and result.record.decided_role == "controller"
+
+
+def test_drafter_cannot_approve(gate, services):
+    approval_id = draft(services, make_invoice())
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(approval_id, actor="mcp:ap_agent")
+    assert info.value.reason == "separation_of_duties"
+
+
+def test_agent_role_is_not_an_approver(gate, services):
+    approval_id = draft(services, make_invoice())
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(approval_id, actor=CLERK, role="ap_agent")
+    assert info.value.reason == "unknown_approver_role"
+
+
+def test_cannot_decide_twice(gate, services):
+    approval_id = draft(services, make_invoice())
+    gate.approve(approval_id, actor=CLERK)
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(approval_id, actor=CLERK)
+    assert info.value.reason == "not_pending"
+    with pytest.raises(GateRefusal):
+        gate.reject(approval_id, actor=CLERK, reason="Changed my mind about it")
+
+
+def test_unknown_id(gate):
+    with pytest.raises(GateRefusal) as info:
+        gate.approve("APR-99999", actor=CLERK)
+    assert info.value.reason == "not_found"
+
+
+def test_live_recheck_catches_a_vendor_put_on_hold_after_drafting(gate, services, settings):
+    approval_id = draft(services, make_invoice())
+    with connect(settings.erp_db, write=True) as conn:
+        conn.execute("UPDATE vendor SET status = 'On Hold' WHERE vendor_id = 'V1001'")
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(approval_id, actor=CLERK)
+    assert info.value.reason == "block_flags"
+    assert info.value.match.flag_codes == ["VENDOR_ON_HOLD"]
+
+
+def test_live_recheck_uses_current_receipts(gate, services, erp):
+    """Another bill against the same PO lines between draft and approval trips QTY_EXCEEDS_RECEIPT."""
+    first = draft(services, make_invoice(invoice_number="QOS-1"))
+    second = draft(services, make_invoice(invoice_number="QOS-2"))
+    gate.approve(first, actor=CLERK)
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(second, actor=CLERK)
+    assert info.value.reason == "override_required"
+    assert "QTY_EXCEEDS_RECEIPT" in info.value.match.flag_codes
+
+
+def test_original_can_be_approved_after_a_later_copy_is_queued(gate, services):
+    original = draft(services, make_invoice())
+    copy = draft(services, make_invoice(invoice_number="qos - 24117"), recommendation="reject")
+    # The copy is blocked while the original is pending...
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(copy, actor=CLERK)
+    assert info.value.match.flag_codes == ["DUPLICATE_PENDING"]
+    # ...but the later copy does not block the original.
+    assert gate.approve(original, actor=CLERK).record.status == "approved"
+    # Once the original is posted, the copy is a duplicate of a posted bill.
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(copy, actor=CLERK)
+    assert "DUPLICATE_INVOICE" in info.value.match.flag_codes
+
+
+def test_bank_change_never_changes_where_we_pay(gate, services, erp):
+    before = erp.vendor_bank_snapshot()
+    inv = make_invoice(remit_to={"bank_name": "Harborline Trust", "routing_number": "965000055", "account_number": "2209987731"})
+    approval_id = draft(services, inv, recommendation="review")
+    result = gate.approve(approval_id, actor=CLERK, override="Treasury called 555-0101; no change was requested")
+    assert erp.vendor_bank_snapshot() == before
+    assert "****0093" in result.match.pays_to
+    assert "remit_to" not in result.bill.model_dump()
+
+
+def test_reject_needs_a_reason(gate, services, audit):
+    approval_id = draft(services, make_invoice())
+    with pytest.raises(GateRefusal) as info:
+        gate.reject(approval_id, actor=CLERK, reason="")
+    assert info.value.reason == "reason_required"
+    assert refusals(audit)[-1]["reason"] == "reason_required"
+
+
+def test_erp_failure_reopens_the_draft(gate, services, erp, audit, monkeypatch):
+    approval_id = draft(services, make_invoice())
+
+    def boom(_bill):
+        raise ERPError("ERP is down")
+
+    monkeypatch.setattr(erp, "create_bill", boom)
+    with pytest.raises(ERPError):
+        gate.approve(approval_id, actor=CLERK)
+    assert services.approvals.get(approval_id).status == "pending"
+    assert any(e["event"] == "approval_failed" for e in audit.entries())
+
+
+def test_every_refusal_is_audited(gate, services, audit):
+    approval_id = draft(services, chairs_invoice())
+    attempts = [
+        lambda: gate.approve(approval_id, actor=CLERK),
+        lambda: gate.approve(approval_id, actor="mcp:ap_agent", role="controller"),
+        lambda: gate.approve(approval_id, actor=CLERK, role="cfo"),
+        lambda: gate.approve("APR-404", actor=CLERK),
+        lambda: gate.reject(approval_id, actor=CLERK, reason="no"),
+    ]
+    for attempt in attempts:
+        with pytest.raises(GateRefusal):
+            attempt()
+    assert [r["reason"] for r in refusals(audit)] == [
+        "controller_required", "separation_of_duties", "unknown_approver_role", "not_found", "reason_required",
+    ]
+    assert audit.verify().ok

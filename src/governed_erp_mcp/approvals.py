@@ -269,3 +269,26 @@ class ApprovalStore:
         record = self.get(approval_id)
         assert record is not None
         return record
+
+    def set_bill_ref(self, approval_id: str, bill_ref: str) -> ApprovalRecord:
+        with connect(self.db_path) as conn:
+            conn.execute(
+                "UPDATE approval SET bill_ref = ? WHERE UPPER(approval_id) = UPPER(?) AND status = 'approved'",
+                (bill_ref, approval_id),
+            )
+        record = self.get(approval_id)
+        assert record is not None
+        return record
+
+    def reopen(self, approval_id: str) -> None:
+        """Undo a claim when the ERP refused to create the bill."""
+        with connect(self.db_path) as conn:
+            conn.execute(
+                """
+                UPDATE approval
+                   SET status = 'pending', decided_at = NULL, decided_by = NULL, decided_role = NULL,
+                       decision_note = NULL, override_reason = NULL
+                 WHERE UPPER(approval_id) = UPPER(?) AND status = 'approved' AND bill_ref IS NULL
+                """,
+                (approval_id,),
+            )
