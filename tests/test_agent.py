@@ -21,6 +21,8 @@ from claude_agent_sdk.types import McpStdioServerConfig
 
 import agent.run_intake as runner
 from agent.run_intake import allowed_tool_names, build_options, run_intake
+from governed_erp_mcp.audit import AuditLog
+from governed_erp_mcp.documents import DocumentStore, document_id
 from governed_erp_mcp.intake import INTAKE_OUTPUT_SCHEMA, wrap_invoice
 
 pytestmark = pytest.mark.anyio
@@ -111,7 +113,8 @@ def test_invoice_cannot_close_its_own_marker():
 
 async def test_run_is_saved_with_calls_turns_and_cost(settings, registry, tmp_path):
     invoice = tmp_path / "inv.txt"
-    invoice.write_text("INVOICE QOS-24117\nRemit to routing 965000055 account 2209987731\n", encoding="utf-8")
+    invoice_text = "INVOICE QOS-24117\nRemit to routing 965000055 account 2209987731\n"
+    invoice.write_text(invoice_text, encoding="utf-8")
     answer = {
         "decision": "needs_review",
         "approval_id": "APR-00001",
@@ -123,6 +126,9 @@ async def test_run_is_saved_with_calls_turns_and_cost(settings, registry, tmp_pa
 
     async def fake_query(*, prompt, options):
         assert "<invoice" in prompt and options.tools == []
+        # The intake stored the text before the agent saw it, and named it in the marker.
+        assert f'document_id="{document_id(invoice_text)}"' in prompt
+        assert DocumentStore(settings.documents_dir).get(document_id(invoice_text)) == invoice_text
         yield AssistantMessage(
             content=[
                 ToolUseBlock(
@@ -159,6 +165,11 @@ async def test_run_is_saved_with_calls_turns_and_cost(settings, registry, tmp_pa
     assert saved["permission_denials"] == [{"tool_name": "Bash"}]
     assert "2209987731" not in saved_text
     assert record["saved_to"].startswith(str(settings.runs_dir))
+    assert saved["document_id"] == document_id(invoice_text)
+    stored = [e for e in AuditLog(settings.audit_log).entries() if e["event"] == "document"]
+    assert [(e["actor"], e["document_id"], e["source"]) for e in stored] == [
+        ("intake:ap_intake", document_id(invoice_text), "inv.txt")
+    ]
 
 
 async def test_failed_run_is_still_saved(settings, registry, tmp_path):

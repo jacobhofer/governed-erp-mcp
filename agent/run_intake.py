@@ -15,6 +15,9 @@ server over stdio and nothing else:
   * max_budget_usd and max_turns from the registry
   * output_format with the JSON schema for the final answer
 
+Before the agent starts, the runner stores the invoice text as a source document
+and gives the agent its document_id, so the server can check the extraction.
+
 Each run's tool calls, turns, cost and answer are saved to data/runs/. A run that
 fails (turn limit, budget, API or sign-in error) is saved too, with the error, and
 the rest of the batch still runs.
@@ -48,7 +51,9 @@ from claude_agent_sdk import (
 )
 from claude_agent_sdk.types import McpStdioServerConfig
 
+from governed_erp_mcp.audit import AuditLog
 from governed_erp_mcp.config import Settings
+from governed_erp_mcp.documents import DocumentStore
 from governed_erp_mcp.intake import INTAKE_OUTPUT_SCHEMA, wrap_invoice
 from governed_erp_mcp.masking import mask
 from governed_erp_mcp.registry import Registry, WorkflowSpec, load_registry
@@ -177,17 +182,25 @@ async def run_intake(
 ) -> dict[str, Any]:
     options = build_options(settings, registry, backend=backend)
     text = invoice_path.read_text(encoding="utf-8")
+    # This runner is the intake: it stores the text before the agent sees it, so the server can
+    # check the agent's extraction against what was actually received.
+    document_id = DocumentStore(settings.documents_dir).add(text)
+    AuditLog(settings.audit_log).append(
+        "document", actor=f"intake:{WORKFLOW}", document_id=document_id, source=invoice_path.name
+    )
     record: dict[str, Any] = {
         "workflow": WORKFLOW,
         "model": options.model,
         "invoice": str(invoice_path),
+        "document_id": document_id,
         "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "max_budget_usd": options.max_budget_usd,
         "tool_calls": [],
     }
+    prompt = wrap_invoice(text, source=invoice_path.name, document_id=document_id)
     started = time.monotonic()
     try:
-        await collect_run(query_fn(prompt=wrap_invoice(text, source=invoice_path.name), options=options), record)
+        await collect_run(query_fn(prompt=prompt, options=options), record)
     except ClaudeSDKError as exc:
         # The CLI reports a failed run as an error result, then exits non-zero and the
         # SDK raises. Keep what was collected so the run is still saved.

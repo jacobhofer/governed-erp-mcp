@@ -60,8 +60,10 @@ def test_severities_are_what_the_spec_says():
         "QTY_EXCEEDS_RECEIPT",
         "TOTAL_MISMATCH",
         "BANK_DETAILS_CHANGED",
+        "EXTRACTION_MISMATCH",
+        "NO_SOURCE_DOCUMENT",
     } == REVIEW_FLAGS
-    assert len(FLAG_SEVERITY) == 12
+    assert len(FLAG_SEVERITY) == 14
 
 
 def test_clean_invoice(erp, approvals, match_config, clean_invoice):

@@ -1,6 +1,7 @@
 """The approval gate. Only apctl calls this; nothing here is reachable over MCP.
 
-approve() re-runs the 3-way match on live ERP data before anything is posted:
+approve() re-runs the 3-way match on live ERP data before anything is posted,
+and checks the extraction against its stored source document again:
 
   * block flags: the draft can only be rejected
   * review flags: the approver must give an override reason, which is audited
@@ -22,6 +23,7 @@ from typing import Any
 
 from governed_erp_mcp.approvals import ApprovalRecord, ApprovalStateError, ApprovalStore
 from governed_erp_mcp.audit import AuditLog
+from governed_erp_mcp.documents import DocumentStore
 from governed_erp_mcp.erp import ERPBackend
 from governed_erp_mcp.matching import MatchConfig, MatchResult, three_way_match
 from governed_erp_mcp.models import Bill, BillLine, NewBill
@@ -60,12 +62,14 @@ class ApprovalGate:
         approvals: ApprovalStore,
         audit: AuditLog,
         match_config: MatchConfig,
+        documents: DocumentStore,
     ) -> None:
         self.registry = registry
         self.erp = erp
         self.approvals = approvals
         self.audit = audit
         self.match_config = match_config
+        self.documents = documents
 
     # ---- helpers --------------------------------------------------------------------------
 
@@ -126,9 +130,21 @@ class ApprovalGate:
         return record
 
     def live_match(self, record: ApprovalRecord) -> MatchResult:
-        """Re-run the match on live data. Only drafts queued before this one count as duplicates."""
+        """Re-run the match on live data, checking the extraction against its stored document again.
+
+        Only drafts queued before this one count as duplicates. Printed bank numbers are
+        compared with the vendor record by keyed hash, since the draft doesn't keep them in full.
+        """
+        source_text, source_problem = self.documents.source_for(record.document_id)
         return three_way_match(
-            record.invoice, self.erp, self.approvals, self.match_config, pending_before_seq=record.seq
+            record.invoice,
+            self.erp,
+            self.approvals,
+            self.match_config,
+            pending_before_seq=record.seq,
+            source_text=source_text,
+            source_problem=source_problem,
+            compare_bank=self.approvals.comparer(record),
         )
 
     @staticmethod

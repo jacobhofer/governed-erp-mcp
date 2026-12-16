@@ -16,6 +16,7 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field
 
+from governed_erp_mcp.grounding import check_extraction
 from governed_erp_mcp.masking import mask_number
 from governed_erp_mcp.models import VOID_BILL_STATUSES, Invoice, InvoiceLine, POLine, PurchaseOrder, Vendor
 from governed_erp_mcp.normalize import (
@@ -24,6 +25,7 @@ from governed_erp_mcp.normalize import (
     normalize_item_id,
     vendor_name_matches,
 )
+from governed_erp_mcp.sealing import BankComparer, compare_printed_bank
 
 Severity = Literal["block", "review"]
 PairedBy = Literal["line_number", "item_id", "description"]
@@ -41,6 +43,8 @@ FLAG_SEVERITY: dict[str, Severity] = {
     "QTY_EXCEEDS_RECEIPT": "review",
     "TOTAL_MISMATCH": "review",
     "BANK_DETAILS_CHANGED": "review",
+    "EXTRACTION_MISMATCH": "review",
+    "NO_SOURCE_DOCUMENT": "review",
 }
 BLOCK_FLAGS = frozenset(code for code, sev in FLAG_SEVERITY.items() if sev == "block")
 REVIEW_FLAGS = frozenset(code for code, sev in FLAG_SEVERITY.items() if sev == "review")
@@ -145,20 +149,6 @@ class _Flags:
         return sorted(self.items, key=lambda f: (_FLAG_ORDER[f.code], f.invoice_line or 0))
 
 
-def _digits(value: str | None) -> str:
-    return "".join(ch for ch in (value or "") if ch.isdigit())
-
-
-def _same_number(printed: str | None, on_file: str | None) -> bool:
-    """Compare bank numbers. A printed number of 4 digits or fewer (already masked) compares to the tail."""
-    p, f = _digits(printed), _digits(on_file)
-    if not p:
-        return True  # nothing printed, nothing to compare
-    if len(p) <= 4:
-        return f.endswith(p)
-    return p == f
-
-
 def pair_lines(
     invoice_lines: list[InvoiceLine], po_lines: list[POLine], min_similarity: float = 0.5
 ) -> dict[int, tuple[POLine, PairedBy]]:
@@ -206,11 +196,25 @@ def evaluate(
     posted_duplicates: list[str],
     pending_duplicates: list[str],
     config: MatchConfig,
+    source_text: str | None = None,
+    source_problem: str | None = None,
+    compare_bank: BankComparer = compare_printed_bank,
 ) -> MatchResult:
-    """The pure part of the match. Everything it needs is passed in."""
+    """The pure part of the match. Everything it needs is passed in.
+
+    source_text is the stored document the invoice was extracted from. When it's
+    given, the extraction is checked against it; when it isn't, source_problem
+    (if any) says why, and the match flags NO_SOURCE_DOCUMENT.
+    """
     flags = _Flags()
     tolerance = D(config.price_tolerance_pct)
     threshold = D(config.controller_threshold_usd)
+
+    if source_text is not None:
+        for message, line_number in check_extraction(invoice, source_text):
+            flags.add("EXTRACTION_MISMATCH", message, line_number)
+    elif source_problem is not None:
+        flags.add("NO_SOURCE_DOCUMENT", source_problem)
 
     # Arithmetic on the invoice itself.
     computed = money(sum((D(line.quantity) * D(line.unit_price) for line in invoice.lines), Decimal(0)))
@@ -276,10 +280,14 @@ def evaluate(
                     f"The invoice prints bank details ({printed}) but vendor {vendor.vendor_id} has none on file."
                     + callback,
                 )
-            elif not (
-                _same_number(remit.routing_number, vendor.bank.routing_number)
-                and _same_number(remit.account_number, vendor.bank.account_number)
-            ):
+            elif (verdict := compare_bank(remit, vendor.bank)) == "unverifiable":
+                flags.add(
+                    "BANK_DETAILS_CHANGED",
+                    f"The invoice printed bank details ({printed}), but the key the draft store sealed them with "
+                    f"has changed, so they can't be compared with vendor record {vendor.vendor_id}. Payment still "
+                    "goes to the vendor record." + callback,
+                )
+            elif verdict == "different":
                 flags.add(
                     "BANK_DETAILS_CHANGED",
                     f"Bank details on the invoice ({printed}) differ from vendor record {vendor.vendor_id} "
@@ -447,11 +455,15 @@ def three_way_match(
     config: MatchConfig,
     *,
     pending_before_seq: int | None = None,
+    source_text: str | None = None,
+    source_problem: str | None = None,
+    compare_bank: BankComparer = compare_printed_bank,
 ) -> MatchResult:
     """Fetch live data and evaluate.
 
     pending_before_seq: when re-checking queued draft N, only drafts queued before N count
     as DUPLICATE_PENDING, so the original can still be approved once a later copy is queued.
+    source_text, source_problem and compare_bank go to evaluate().
     """
     vendor, problem = resolve_vendor(invoice, erp)
     po = None
@@ -479,6 +491,9 @@ def three_way_match(
         posted_duplicates=posted,
         pending_duplicates=pending,
         config=config,
+        source_text=source_text,
+        source_problem=source_problem,
+        compare_bank=compare_bank,
     )
 
 

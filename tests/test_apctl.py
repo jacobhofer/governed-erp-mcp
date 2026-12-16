@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from governed_erp_mcp.audit import AuditLog
 from governed_erp_mcp.cli import run
 from governed_erp_mcp.config import Settings
+from governed_erp_mcp.documents import DocumentStore, document_id
 from governed_erp_mcp.server import create_services
 from tests.helpers import draft, make_invoice
 
@@ -46,6 +48,7 @@ def test_list_show_approve(env, svc, capsys):
     out = capsys.readouterr().out
     assert "Live re-check now" in out and "no extra flags needed" in out
     assert "Agent summary (untrusted" in out
+    assert "Source   sha256:" in out and "Flags at draft time:\n  none" in out
 
     assert run(["approvals", "approve", approval_id]) == 0
     out = capsys.readouterr().out
@@ -54,6 +57,18 @@ def test_list_show_approve(env, svc, capsys):
     assert run(["approvals", "list", "--status", "approved", "--json"]) == 0
     rows = json.loads(capsys.readouterr().out)
     assert rows[0]["approval_id"] == approval_id and rows[0]["bill_ref"] == "000302"
+
+
+def test_documents_add_prints_the_id_an_agent_passes(env, tmp_path, capsys):
+    text = "Invoice X-1\nTotal 10.00\n"
+    invoice = tmp_path / "x-1.txt"
+    invoice.write_text(text, encoding="utf-8")
+    assert run(["documents", "add", str(invoice)]) == 0
+    doc_id = capsys.readouterr().out.split()[0]
+    assert doc_id == document_id(text)
+    assert DocumentStore(env / "documents").get(doc_id) == text
+    assert any(e["event"] == "document" and e["document_id"] == doc_id for e in AuditLog(env / "audit.jsonl").entries())
+    assert run(["documents", "add", str(tmp_path / "missing.txt")]) == 2
 
 
 def test_refusals_exit_1_and_are_audited(env, svc, capsys):

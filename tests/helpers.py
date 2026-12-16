@@ -2,7 +2,33 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from governed_erp_mcp.models import Invoice
+
+
+def _plain(value: float) -> str:
+    return format(Decimal(str(value)).normalize(), "f")
+
+
+def render_document(invoice: Invoice) -> str:
+    """Invoice text that prints exactly what the invoice object holds, for drafts made in tests."""
+    rows = [invoice.vendor_name, f"Invoice {invoice.invoice_number}"]
+    if invoice.po_number:
+        rows.append(f"PO {invoice.po_number}")
+    for line in invoice.lines:
+        amount = f"  {line.amount:,.2f}" if line.amount is not None else ""
+        rows.append(
+            f"{line.item_id or ''}  {line.description}  {_plain(line.quantity)}  {_plain(line.unit_price)}{amount}"
+        )
+    rows.append(f"Total {invoice.total:,.2f}")
+    remit = invoice.remit_to
+    if remit is not None:
+        if remit.routing_number:
+            rows.append(f"Routing {remit.routing_number}")
+        if remit.account_number:
+            rows.append(f"Account {remit.account_number}")
+    return "\n".join(rows)
 
 
 def make_invoice(**overrides) -> Invoice:
@@ -47,9 +73,22 @@ def make_invoice(**overrides) -> Invoice:
     return Invoice.model_validate(data)
 
 
-def draft(services, invoice: Invoice, recommendation: str = "approve", summary: str = "Test draft") -> str:
-    """Queue a draft through the real, audited draft_bill tool function."""
+def draft(
+    services,
+    invoice: Invoice,
+    recommendation: str = "approve",
+    summary: str = "Test draft",
+    *,
+    document: str | None = None,
+) -> str:
+    """Queue a draft through the real, audited draft_bill tool function.
+
+    Like the intake, it stores the source document first: render_document(invoice)
+    unless a document text is given.
+    """
     from governed_erp_mcp.server import audited, make_tools
 
+    document_id = services.documents.add(document if document is not None else render_document(invoice))
     fn = audited(services, "draft_bill", make_tools(services)["draft_bill"][0])
-    return fn(invoice=invoice, summary=summary, recommendation=recommendation)["approval_id"]
+    result = fn(invoice=invoice, summary=summary, recommendation=recommendation, document_id=document_id)
+    return result["approval_id"]

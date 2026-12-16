@@ -53,7 +53,7 @@ tools:
     approval: none
 
   three_way_match:
-    description: Run the deterministic 3-way match (invoice, PO, receipts) and return flags with severities.
+    description: Run the deterministic 3-way match (invoice, PO, receipts), check the extraction against its source document, and return flags with severities.
     owner: ap-operations
     access: read
     roles: [ap_agent]

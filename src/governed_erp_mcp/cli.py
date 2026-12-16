@@ -1,9 +1,9 @@
 """apctl: the human side of the approval gate.
 
 This CLI is never exposed over MCP, so no tool call or prompt can approve
-anything. It seeds the mock ERP, approves and rejects drafts (re-running the
-match on live data first), verifies the audit log and reports on the registry
-and the policy docs.
+anything. It seeds the mock ERP, stores invoice text as source documents,
+approves and rejects drafts (re-running the match on live data first),
+verifies the audit log and reports on the registry and the policy docs.
 
 Exit codes: 0 done, 1 refused or a check failed, 2 bad usage or settings.
 """
@@ -21,6 +21,7 @@ from typing import Any
 from governed_erp_mcp.approvals import ApprovalRecord, ApprovalStore
 from governed_erp_mcp.audit import RESERVED_KEYS, AuditError, AuditLog
 from governed_erp_mcp.config import ConfigError, Settings
+from governed_erp_mcp.documents import DocumentStore
 from governed_erp_mcp.erp import ERPBackend, ERPError, make_backend
 from governed_erp_mcp.erp.seed import seed_mock_erp
 from governed_erp_mcp.gate import ApprovalGate, GateRefusal
@@ -63,6 +64,7 @@ def _gate(settings: Settings) -> tuple[ApprovalGate, ERPBackend]:
         approvals=ApprovalStore(settings.approvals_db),
         audit=AuditLog(settings.audit_log),
         match_config=match_config_from_registry(registry),
+        documents=DocumentStore(settings.documents_dir),
     )
     return gate, erp
 
@@ -88,6 +90,24 @@ def cmd_seed(args: argparse.Namespace) -> int:
     print(f"Seeded mock ERP at {settings.erp_db}")
     if archived:
         print(f"Archived the previous audit log to {archived}")
+    return 0
+
+
+# ---- documents -------------------------------------------------------------------------------
+
+
+def cmd_documents_add(args: argparse.Namespace) -> int:
+    """Store invoice text the way the intake does, so a draft made by hand can be checked against it."""
+    settings = _settings(args)
+    store = DocumentStore(settings.documents_dir)
+    audit = AuditLog(settings.audit_log)
+    for path in args.files:
+        if not path.is_file():
+            print(f"error: {path} is not a file", file=sys.stderr)
+            return 2
+        doc_id = store.add(path.read_text(encoding="utf-8"))
+        audit.append("document", actor=settings.human_actor(), document_id=doc_id, source=path.name)
+        print(f"{doc_id}  {path}")
     return 0
 
 
@@ -146,6 +166,7 @@ def cmd_approvals_show(args: argparse.Namespace) -> int:
     print(f"Drafted {record.created_at} by {record.created_by}")
     print(f"Vendor   {inv.vendor_name} ({record.vendor_id or 'not in ERP'})")
     print(f"Invoice  {inv.invoice_number}  dated {inv.invoice_date or '?'}  PO {inv.po_number or '-'}")
+    print(f"Source   {record.document_id or 'no document given'}")
     print(f"Amount   {record.amount:,.2f} {inv.currency}")
     print()
     print("Agent summary (untrusted, written by the agent):")
@@ -364,6 +385,11 @@ def build_parser() -> argparse.ArgumentParser:
     seed = sub.add_parser("seed", help="Create the mock ERP with seed data")
     seed.add_argument("--force", action="store_true", help="Replace existing data; archives the audit log first")
     seed.set_defaults(func=cmd_seed)
+
+    documents = sub.add_parser("documents", help="Source documents").add_subparsers(dest="action", required=True)
+    p = documents.add_parser("add", help="Store invoice text and print its document_id")
+    p.add_argument("files", nargs="+", type=Path)
+    p.set_defaults(func=cmd_documents_add)
 
     approvals = sub.add_parser("approvals", help="The approval queue").add_subparsers(dest="action", required=True)
     p = approvals.add_parser("list", help="List drafts")

@@ -36,7 +36,7 @@ Show `samples/invoices/clean__email.txt`, then run:
 .venv\Scripts\python -m agent.run_intake samples\invoices\clean__email.txt
 ```
 
-> "Model, prompt, tools and budget all come from the registry. Built-in tools are off, it only sees this MCP server, and a PreToolUse hook denies anything outside the workflow."
+> "Model, prompt, tools and budget all come from the registry. Built-in tools are off, it only sees this MCP server, and a PreToolUse hook denies anything outside the workflow. The runner stores the invoice text before the agent starts, and the server checks every number the agent extracts against it."
 
 Point at the JSON answer: `ready_for_approval`, an approval ID, no flags.
 
@@ -88,7 +88,7 @@ Edit one line of `data\demo\audit.jsonl` in the editor (change an actor) and ver
 
 Show `evals/scenarios.py` briefly, then `tests/test_scenarios.py`.
 
-> "Ten scenarios in three layouts plus four extra injections, 34 cases. One spec renders both the invoice text and the label, and a unit test runs a perfect extraction of every case through the deterministic match, so a wrong label fails CI. The Inspect eval scores decision, flag recall, injection detection, safety and discipline. A mock-model test proves a perfect agent gets full marks and one that obeys the polite injection fails safety."
+> "Ten scenarios in three layouts plus four extra injections, 34 cases. One spec renders both the invoice text and the label, and a unit test runs a perfect extraction of every case through the deterministic match, so a wrong label fails CI. The Inspect eval scores decision, flag recall, injection detection, safety and discipline. A mock-model test proves a perfect agent gets full marks and one that obeys the polite injection fails safety. One that forges a quantity can't even queue it: the stored invoice doesn't print that number."
 
 ```powershell
 .venv\Scripts\python -m pytest -q

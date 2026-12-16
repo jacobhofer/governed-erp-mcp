@@ -7,6 +7,10 @@ Approval IDs come from one INSERT ... SELECT ... RETURNING statement. SQLite
 takes the write lock before the SELECT reads MAX(seq), so two servers drafting
 at the same moment cannot read the same number, and approval_id is UNIQUE as a
 second line of defense.
+
+Bank numbers printed on an invoice are stored as the last 4 digits plus a keyed
+hash (see sealing.py), never in full. Each draft also keeps the ID of the source
+document it was extracted from, so approval can check the extraction again.
 """
 
 from __future__ import annotations
@@ -16,13 +20,14 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from governed_erp_mcp.audit import utc_now
 from governed_erp_mcp.db import connect
 from governed_erp_mcp.masking import mask
 from governed_erp_mcp.models import Invoice
 from governed_erp_mcp.normalize import normalize_invoice_number
+from governed_erp_mcp.sealing import BankComparer, compare_printed_bank, load_key, seal_invoice, sealed_comparer
 
 ApprovalStatus = Literal["pending", "approved", "rejected"]
 
@@ -44,6 +49,8 @@ CREATE TABLE IF NOT EXISTS approval (
     summary              TEXT NOT NULL,
     invoice_json         TEXT NOT NULL,
     match_json           TEXT NOT NULL,
+    document_id          TEXT,
+    bank_hashes_json     TEXT NOT NULL DEFAULT '{}',
     decided_at           TEXT,
     decided_by           TEXT,
     decided_role         TEXT,
@@ -53,6 +60,12 @@ CREATE TABLE IF NOT EXISTS approval (
 );
 CREATE INDEX IF NOT EXISTS ix_approval_dupe ON approval (vendor_id, invoice_number_norm, status);
 """
+
+# Columns added after the first release, so an existing queue gets them on open.
+_ADDED_COLUMNS = {
+    "document_id": "TEXT",
+    "bank_hashes_json": "TEXT NOT NULL DEFAULT '{}'",
+}
 
 
 class ApprovalStateError(RuntimeError):
@@ -76,6 +89,8 @@ class ApprovalRecord(BaseModel):
     summary: str
     invoice: Invoice
     draft_match: dict[str, Any]
+    document_id: str | None = None
+    bank_hashes: dict[str, str] = Field(default_factory=dict)
     decided_at: str | None = None
     decided_by: str | None = None
     decided_role: str | None = None
@@ -84,7 +99,7 @@ class ApprovalRecord(BaseModel):
     bill_ref: str | None = None
 
     def public(self) -> dict[str, Any]:
-        return mask(self.model_dump())
+        return mask(self.model_dump(exclude={"bank_hashes"}))
 
     def brief(self) -> dict[str, Any]:
         """Short form for find_bills."""
@@ -102,6 +117,10 @@ class ApprovalRecord(BaseModel):
                 "bill_ref": self.bill_ref,
             }
         )
+
+
+def _columns(conn: sqlite3.Connection) -> set[str]:
+    return {row["name"] for row in conn.execute("PRAGMA table_info(approval)")}
 
 
 def _record(row: sqlite3.Row) -> ApprovalRecord:
@@ -122,6 +141,8 @@ def _record(row: sqlite3.Row) -> ApprovalRecord:
         summary=row["summary"],
         invoice=Invoice.model_validate_json(row["invoice_json"]),
         draft_match=json.loads(row["match_json"]),
+        document_id=row["document_id"],
+        bank_hashes=json.loads(row["bank_hashes_json"] or "{}"),
         decided_at=row["decided_at"],
         decided_by=row["decided_by"],
         decided_role=row["decided_role"],
@@ -134,9 +155,27 @@ def _record(row: sqlite3.Row) -> ApprovalRecord:
 class ApprovalStore:
     def __init__(self, db_path: Path) -> None:
         self.db_path = Path(db_path)
+        self.key_path = self.db_path.with_name("bank.key")
+        self._bank_key: bytes | None = None
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with connect(self.db_path) as conn:
             conn.executescript(SCHEMA)
+            missing = _ADDED_COLUMNS.keys() - _columns(conn)
+        if missing:
+            with connect(self.db_path, write=True) as conn:  # check again under the write lock
+                for column in sorted(_ADDED_COLUMNS.keys() - _columns(conn)):
+                    conn.execute(f"ALTER TABLE approval ADD COLUMN {column} {_ADDED_COLUMNS[column]}")
+
+    @property
+    def bank_key(self) -> bytes:
+        """The key that seals bank numbers, loaded (or created) on first use."""
+        if self._bank_key is None:
+            self._bank_key = load_key(self.key_path)
+        return self._bank_key
+
+    def comparer(self, record: ApprovalRecord) -> BankComparer:
+        """How the live re-check compares this draft's printed bank numbers with the vendor record."""
+        return sealed_comparer(record.bank_hashes, self.bank_key) if record.bank_hashes else compare_printed_bank
 
     def create(
         self,
@@ -149,7 +188,11 @@ class ApprovalStore:
         requires_controller: bool,
         draft_match: dict[str, Any],
         created_by: str,
+        document_id: str | None = None,
     ) -> ApprovalRecord:
+        stored, bank_hashes = invoice, {}
+        if invoice.remit_to is not None and not invoice.remit_to.is_empty():
+            stored, bank_hashes = seal_invoice(invoice, self.bank_key)
         with connect(self.db_path) as conn:
             # One statement: the write lock is taken before MAX(seq) is read.
             rows = conn.execute(
@@ -157,10 +200,12 @@ class ApprovalStore:
                 INSERT INTO approval (
                     seq, approval_id, created_at, created_by, status, recommendation,
                     vendor_id, vendor_name, invoice_number, invoice_number_norm, po_number,
-                    amount, requires_controller, summary, invoice_json, match_json)
+                    amount, requires_controller, summary, invoice_json, match_json,
+                    document_id, bank_hashes_json)
                 SELECT next.n, printf('APR-%05d', next.n), ?, ?, 'pending', ?,
                        ?, ?, ?, ?, ?,
-                       ?, ?, ?, ?, ?
+                       ?, ?, ?, ?, ?,
+                       ?, ?
                 FROM (SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM approval) AS next
                 RETURNING approval_id
                 """,
@@ -176,8 +221,10 @@ class ApprovalStore:
                     amount,
                     int(requires_controller),
                     summary,
-                    invoice.model_dump_json(),
+                    stored.model_dump_json(),
                     json.dumps(draft_match, default=str),
+                    document_id,
+                    json.dumps(bank_hashes),
                 ),
             ).fetchall()
         return self._require(rows[0]["approval_id"])

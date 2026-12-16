@@ -7,6 +7,7 @@ GEM_ACTOR          who is acting, written to every audit entry
 GEM_TODAY          pins today's date (YYYY-MM-DD) for review-date checks
 GEM_REGISTRY       path to registry.yaml
 GEM_KNOWLEDGE_DIR  path to the policy docs (knowledge/*.md)
+GEM_BANK_KEY       the key that seals bank numbers in the draft store (see sealing.py)
 
 The Acumatica backend reads its own GEM_ACUMATICA_* variables (see AcumaticaSettings).
 """
@@ -18,6 +19,8 @@ import os
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
+
+from governed_erp_mcp.documents import DOCUMENTS_DIR
 
 # src/governed_erp_mcp/config.py -> repo root. Used for defaults when the package
 # is installed in editable mode, which is how this repo is meant to be run.
@@ -107,6 +110,10 @@ class Settings:
     @property
     def runs_dir(self) -> Path:
         return self.data_dir / "runs"
+
+    @property
+    def documents_dir(self) -> Path:
+        return self.data_dir / DOCUMENTS_DIR
 
     def ensure_data_dir(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)

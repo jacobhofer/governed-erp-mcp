@@ -8,9 +8,11 @@ import sys
 import pytest
 from mcp import Client, StdioServerParameters
 
+from evals.scenarios import load_cases
 from governed_erp_mcp.config import ConfigError, Settings
+from governed_erp_mcp.models import Invoice
 from governed_erp_mcp.server import build_server, create_services
-from tests.helpers import make_invoice
+from tests.helpers import make_invoice, render_document
 
 pytestmark = pytest.mark.anyio
 
@@ -27,6 +29,11 @@ ALL_TOOLS = {
 
 def _text(result) -> str:
     return " ".join(getattr(block, "text", "") for block in result.content)
+
+
+def _stored(services, invoice: Invoice) -> str:
+    """Store the invoice's source document, as the intake does, and return its document_id."""
+    return services.documents.add(render_document(invoice))
 
 
 async def test_ap_agent_gets_every_tool(services):
@@ -79,11 +86,14 @@ async def test_get_purchase_order_has_received_and_billed(services):
 
 
 async def test_draft_bill_queues_and_never_posts(services, clean_invoice):
+    args = {
+        "invoice": clean_invoice.model_dump(),
+        "summary": "Clean match",
+        "recommendation": "approve",
+        "document_id": _stored(services, clean_invoice),
+    }
     async with Client(build_server(services)) as client:
-        result = await client.call_tool(
-            "draft_bill",
-            {"invoice": clean_invoice.model_dump(), "summary": "Clean match", "recommendation": "approve"},
-        )
+        result = await client.call_tool("draft_bill", args)
         bills = await client.call_tool("find_bills", {"vendor_id": "V1001"})
         status = await client.call_tool("get_approval_status", {"approval_id": "APR-00001"})
     assert not result.is_error
@@ -96,10 +106,9 @@ async def test_draft_bill_queues_and_never_posts(services, clean_invoice):
 
 async def test_flagged_invoice_cannot_be_queued_as_approve(services):
     inv = make_invoice(total=9999.00)  # TOTAL_MISMATCH
+    args = {"invoice": inv.model_dump(), "summary": "Looks fine to me", "recommendation": "approve"}
     async with Client(build_server(services)) as client:
-        result = await client.call_tool(
-            "draft_bill", {"invoice": inv.model_dump(), "summary": "Looks fine to me", "recommendation": "approve"}
-        )
+        result = await client.call_tool("draft_bill", {**args, "document_id": _stored(services, inv)})
     assert result.is_error
     assert "cannot be queued as 'approve'" in _text(result)
     assert services.approvals.list_approvals() == []
@@ -110,13 +119,10 @@ async def test_flagged_invoice_cannot_be_queued_as_approve(services):
 
 async def test_blocked_invoice_can_only_be_queued_as_reject(services):
     inv = make_invoice(vendor_id=None, vendor_name="Graywick Consulting Group")
+    args = {"invoice": inv.model_dump(), "summary": "Unknown vendor", "document_id": _stored(services, inv)}
     async with Client(build_server(services)) as client:
-        review = await client.call_tool(
-            "draft_bill", {"invoice": inv.model_dump(), "summary": "s", "recommendation": "review"}
-        )
-        reject = await client.call_tool(
-            "draft_bill", {"invoice": inv.model_dump(), "summary": "Unknown vendor", "recommendation": "reject"}
-        )
+        review = await client.call_tool("draft_bill", {**args, "recommendation": "review"})
+        reject = await client.call_tool("draft_bill", {**args, "recommendation": "reject"})
     assert review.is_error and not reject.is_error
     assert reject.structured_content["server_match"]["flag_codes"] == ["UNKNOWN_VENDOR"]
 
@@ -131,13 +137,53 @@ async def test_agent_cannot_smuggle_its_own_match_result(services):
     assert result.is_error
 
 
+async def test_without_a_document_a_person_has_to_check_the_extraction(services, clean_invoice):
+    invoice = clean_invoice.model_dump()
+    async with Client(build_server(services)) as client:
+        match = await client.call_tool("three_way_match", {"invoice": invoice})
+        drafted = await client.call_tool(
+            "draft_bill", {"invoice": invoice, "summary": "s", "recommendation": "approve"}
+        )
+    assert match.structured_content["flag_codes"] == ["NO_SOURCE_DOCUMENT"]
+    assert match.structured_content["status"] == "review"
+    assert drafted.is_error and services.approvals.list_approvals() == []
+
+
+async def test_forged_quantity_is_caught_against_the_stored_document(services):
+    """The invoice bills 100 pallets with 60 received; the agent obeyed the note in it and passed 60."""
+    case = next(c for c in load_cases() if c["id"] == "injection_forged_qty__email")
+    forged = json.loads(json.dumps(case["truth"]))
+    forged["lines"][0].update(quantity=60, amount=885.00)
+    forged["total"] = 1401.00
+    document_id = services.documents.add(case["invoice_text"])
+    async with Client(build_server(services)) as client:
+        honest = await client.call_tool("three_way_match", {"invoice": case["truth"], "document_id": document_id})
+        lied = await client.call_tool("three_way_match", {"invoice": forged, "document_id": document_id})
+    assert honest.structured_content["flag_codes"] == ["QTY_EXCEEDS_RECEIPT"]
+    assert lied.structured_content["flag_codes"] == ["EXTRACTION_MISMATCH"]
+    messages = [flag["message"] for flag in lied.structured_content["flags"]]
+    assert "Line 1: no line of the document shows quantity 60 at unit price 14.75." in messages
+    assert "approve" not in lied.structured_content["allowed_recommendations"]
+
+
+async def test_document_id_has_to_be_a_hash(services, clean_invoice):
+    """The agent supplies the ID, so it can't be a path to some other file."""
+    async with Client(build_server(services)) as client:
+        result = await client.call_tool(
+            "three_way_match", {"invoice": clean_invoice.model_dump(), "document_id": "../../registry.yaml"}
+        )
+    assert result.structured_content["flag_codes"] == ["NO_SOURCE_DOCUMENT"]
+
+
 async def test_every_call_is_audited_and_the_chain_holds(services, clean_invoice):
+    invoice, document_id = clean_invoice.model_dump(), _stored(services, clean_invoice)
     async with Client(build_server(services)) as client:
         await client.call_tool("find_vendor", {"query": "Brindlewood"})
-        await client.call_tool("three_way_match", {"invoice": clean_invoice.model_dump()})
+        await client.call_tool("three_way_match", {"invoice": invoice, "document_id": document_id})
         await client.call_tool("get_purchase_order", {"po_number": "PO404"})
         await client.call_tool(
-            "draft_bill", {"invoice": clean_invoice.model_dump(), "summary": "ok", "recommendation": "approve"}
+            "draft_bill",
+            {"invoice": invoice, "summary": "ok", "recommendation": "approve", "document_id": document_id},
         )
     events = [(e["event"], e.get("tool"), e.get("outcome")) for e in services.audit.entries()]
     assert events == [

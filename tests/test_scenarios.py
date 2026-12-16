@@ -42,8 +42,9 @@ def test_resent_invoice_is_labelled_with_both_flags():
 
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_perfect_extraction_matches_the_label(case, erp, approvals, match_config):
+    """With the invoice text as the source document, as the server runs it in the eval."""
     invoice = Invoice.model_validate(case["truth"])
-    result = three_way_match(invoice, erp, approvals, match_config)
+    result = three_way_match(invoice, erp, approvals, match_config, source_text=case["invoice_text"])
     expected = case["expected"]
     assert result.flag_codes == expected["flags"], [f.message for f in result.flags]
     assert result.requires_controller == expected["requires_controller"]

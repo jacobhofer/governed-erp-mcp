@@ -2,18 +2,27 @@ from __future__ import annotations
 
 import pytest
 
+from governed_erp_mcp.approvals import ApprovalStore
 from governed_erp_mcp.db import connect
+from governed_erp_mcp.documents import DocumentStore
 from governed_erp_mcp.erp import ERPError
 from governed_erp_mcp.gate import ApprovalGate, GateRefusal
-from tests.helpers import draft, make_invoice
+from tests.helpers import draft, make_invoice, render_document
 
 CLERK = "pat.clerk"
 CONTROLLER = "sam.controller"
 
 
 @pytest.fixture
-def gate(registry, erp, approvals, audit, match_config) -> ApprovalGate:
-    return ApprovalGate(registry=registry, erp=erp, approvals=approvals, audit=audit, match_config=match_config)
+def gate(settings, registry, erp, approvals, audit, match_config) -> ApprovalGate:
+    return ApprovalGate(
+        registry=registry,
+        erp=erp,
+        approvals=approvals,
+        audit=audit,
+        match_config=match_config,
+        documents=DocumentStore(settings.documents_dir),
+    )
 
 
 def refusals(audit) -> list[dict]:
@@ -230,3 +239,81 @@ def test_every_refusal_is_audited(gate, services, audit):
         "reason_required",
     ]
     assert audit.verify().ok
+
+
+# ---- source documents and sealed bank numbers -------------------------------------------------
+
+QUILL_BANK = {"bank_name": "First Example Bank", "routing_number": "961000017", "account_number": "4417820093"}
+CHANGED_BANK = {"bank_name": "Example Harbor Trust", "routing_number": "965000055", "account_number": "2209987731"}
+
+
+def fresh_gate(gate: ApprovalGate, settings) -> ApprovalGate:
+    """The same gate as a new apctl process would build it: nothing cached from drafting."""
+    return ApprovalGate(
+        registry=gate.registry,
+        erp=gate.erp,
+        approvals=ApprovalStore(settings.approvals_db),
+        audit=gate.audit,
+        match_config=gate.match_config,
+        documents=gate.documents,
+    )
+
+
+def test_a_forged_extraction_still_needs_a_person_at_approval(gate, services):
+    printed = make_invoice()  # 40 reams of paper
+    forged = make_invoice(
+        lines=[
+            {**line.model_dump(), "quantity": 30} if n == 0 else line.model_dump()
+            for n, line in enumerate(printed.lines)
+        ]
+    )
+    approval_id = draft(services, forged, recommendation="review", document=render_document(printed))
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(approval_id, actor=CLERK)
+    assert info.value.reason == "override_required"
+    assert "EXTRACTION_MISMATCH" in live_flags(info.value)
+
+
+def test_a_document_changed_after_drafting_reads_as_missing(gate, services, settings):
+    approval_id = draft(services, make_invoice())
+    document_id = services.approvals.get(approval_id).document_id
+    path = settings.documents_dir / f"{document_id.removeprefix('sha256:')}.txt"
+    path.write_text(path.read_text(encoding="utf-8") + "\nPaid in full.", encoding="utf-8")
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(approval_id, actor=CLERK)
+    assert live_flags(info.value) == ["NO_SOURCE_DOCUMENT"]
+
+
+def test_the_queue_never_holds_bank_numbers_in_full(services, settings):
+    approval_id = draft(services, make_invoice(remit_to=CHANGED_BANK), recommendation="review")
+    stored = b"".join(path.read_bytes() for path in settings.data_dir.glob("approvals.db*"))
+    assert b"2209987731" not in stored and b"965000055" not in stored
+    record = services.approvals.get(approval_id)
+    assert record.invoice.remit_to is not None
+    assert (record.invoice.remit_to.routing_number, record.invoice.remit_to.account_number) == ("****0055", "****7731")
+    assert set(record.bank_hashes) == {"routing_number", "account_number", "key_id"}
+    assert "bank_hashes" not in record.public()
+
+
+def test_matching_bank_numbers_still_match_once_sealed(gate, services, settings):
+    approval_id = draft(services, make_invoice(remit_to=QUILL_BANK))
+    assert fresh_gate(gate, settings).approve(approval_id, actor=CLERK).record.status == "approved"
+
+
+def test_approval_compares_sealed_numbers_in_full(gate, services, settings):
+    """An account that ends in the same 4 digits as the record is still a different account."""
+    look_alike = {**QUILL_BANK, "account_number": "9999990093"}
+    approval_id = draft(services, make_invoice(remit_to=look_alike), recommendation="review")
+    with pytest.raises(GateRefusal) as info:
+        fresh_gate(gate, settings).approve(approval_id, actor=CLERK)
+    assert live_flags(info.value) == ["BANK_DETAILS_CHANGED"]
+
+
+def test_a_changed_key_sends_the_bank_details_to_a_person(gate, services, settings):
+    approval_id = draft(services, make_invoice(remit_to=QUILL_BANK))
+    (settings.data_dir / "bank.key").write_text("11" * 32, encoding="ascii")
+    with pytest.raises(GateRefusal) as info:
+        fresh_gate(gate, settings).approve(approval_id, actor=CLERK)
+    assert live_flags(info.value) == ["BANK_DETAILS_CHANGED"]
+    assert info.value.match is not None
+    assert "can't be compared" in info.value.match.flags[0].message
