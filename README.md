@@ -109,8 +109,8 @@ Restart Claude Desktop after editing. The server logs to stderr, which Claude De
 The agent is built on the Claude Agent SDK and needs a Claude API key in your environment or a Claude Code login. Everything about it comes from the `ap_intake` workflow in `registry.yaml`: the model (`claude-sonnet-5-5`), the prompt file, the tools, the turn limit and the budget. It runs with:
 
 - built-in tools off (`tools=[]`), `strict_mcp_config=True` and `setting_sources=[]`, so the governed server is the only thing it can reach
-- `allowed_tools` set to the workflow's tools and `permission_mode="dontAsk"`, so anything else is denied without a prompt
-- a PreToolUse hook that denies any tool outside the registry, as a second check
+- `allowed_tools` set to the workflow's tools plus `StructuredOutput` (the SDK's tool for returning the JSON answer), and `permission_mode="dontAsk"`, so anything else is denied without a prompt
+- a PreToolUse hook that denies any other tool, as a second check
 - `max_budget_usd` and `max_turns` from the registry
 - `output_format` with a JSON schema for the final answer: `decision`, `approval_id`, `flags`, `suspicious_instructions`, `summary` and `citations`
 

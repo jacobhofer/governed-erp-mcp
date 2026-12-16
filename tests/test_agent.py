@@ -18,7 +18,7 @@ from claude_agent_sdk import (
 )
 
 import agent.run_intake as runner
-from agent.run_intake import build_options, make_registry_guard, mcp_tool_names, run_intake
+from agent.run_intake import allowed_tool_names, build_options, run_intake
 from governed_erp_mcp.intake import INTAKE_OUTPUT_SCHEMA, wrap_invoice
 
 pytestmark = pytest.mark.anyio
@@ -32,7 +32,9 @@ def test_options_come_from_the_registry(settings, registry):
     assert options.strict_mcp_config is True
     assert options.setting_sources == []
     assert options.permission_mode == "dontAsk"
-    assert options.allowed_tools == [f"mcp__erp__{t}" for t in wf.tools]
+    # The workflow's MCP tools, plus the SDK's own tool for returning the JSON answer.
+    assert options.allowed_tools == [*(f"mcp__erp__{t}" for t in wf.tools), "StructuredOutput"]
+    assert options.allowed_tools == allowed_tool_names(wf)
     assert "mcp__erp__get_approval_status" not in options.allowed_tools
     assert options.max_budget_usd == wf.max_budget_usd
     assert options.max_turns == wf.max_turns
@@ -54,14 +56,16 @@ def test_mcp_server_is_the_governed_server_over_stdio(settings, registry):
     [
         ("mcp__erp__draft_bill", True),
         ("mcp__erp__three_way_match", True),
+        ("StructuredOutput", True),  # how the agent returns its JSON answer
         ("mcp__erp__get_approval_status", False),  # the role has it, the workflow does not
         ("mcp__other__draft_bill", False),
+        ("mcp__erp__StructuredOutput", False),  # a server tool can't borrow the name
         ("Bash", False),
         ("WebFetch", False),
     ],
 )
-async def test_pretooluse_hook_denies_anything_outside_the_registry(registry, tool, allowed):
-    guard = make_registry_guard(set(mcp_tool_names(registry.workflow("ap_intake"))))
+async def test_pretooluse_hook_denies_anything_outside_the_registry(settings, registry, tool, allowed):
+    guard = build_options(settings, registry).hooks["PreToolUse"][0].hooks[0]
     decision = await guard({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {}}, "t1", {"signal": None})
     if allowed:
         assert decision == {}
@@ -155,13 +159,16 @@ def test_batch_keeps_going_after_a_failed_run(monkeypatch, tmp_path, capsys):
         record = {"turns": 1, "cost_usd": 0.01, "saved_to": str(tmp_path / f"{path.stem}.json")}
         if path.name == "a.txt":
             record["error"] = {"type": "ResultError", "message": "Failed to authenticate"}
-        else:
+        elif path.name == "b.txt":
             record["answer"] = {"decision": "reject"}
+        else:
+            record["answer"] = None  # finished, but only answered in text
+            record["result_text"] = "Here is the result as text."
         return record
 
     monkeypatch.setattr(runner, "run_intake", fake_run)
     invoices = []
-    for name in ("a.txt", "b.txt"):
+    for name in ("a.txt", "b.txt", "c.txt"):
         path = tmp_path / name
         path.write_text("INVOICE\n", encoding="utf-8")
         invoices.append(str(path))
@@ -169,7 +176,8 @@ def test_batch_keeps_going_after_a_failed_run(monkeypatch, tmp_path, capsys):
     with pytest.raises(SystemExit) as stopped:
         runner.main([*invoices, "--data-dir", str(tmp_path / "data")])
     assert stopped.value.code == 1
-    assert seen == ["a.txt", "b.txt"]
+    assert seen == ["a.txt", "b.txt", "c.txt"]
     out = capsys.readouterr().out
     assert "a.txt: FAILED" in out and "Failed to authenticate" in out
     assert "b.txt: ok" in out and '"reject"' in out
+    assert "c.txt: FAILED" in out and "No structured answer" in out

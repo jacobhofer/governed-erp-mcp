@@ -8,8 +8,9 @@ prompt file, tools, turn limit and budget. The agent gets the governed MCP
 server over stdio and nothing else:
 
   * built-in tools off (tools=[]), strict_mcp_config=True, setting_sources=[]
-  * allowed_tools is exactly the workflow's tools; permission_mode "dontAsk"
-    denies anything else without asking
+  * allowed_tools is the workflow's tools plus StructuredOutput, the SDK's tool
+    for returning the JSON answer; permission_mode "dontAsk" denies anything
+    else without asking
   * a PreToolUse hook denies any tool outside the registry, as a second check
   * max_budget_usd and max_turns from the registry
   * output_format with the JSON schema for the final answer
@@ -52,11 +53,20 @@ from governed_erp_mcp.registry import Registry, WorkflowSpec, load_registry
 
 WORKFLOW = "ap_intake"
 SERVER_NAME = "erp"
+# The SDK adds this tool when output_format is set, and the model calls it to return
+# the JSON answer. It reads and changes nothing. Built-in tools are off, so the name
+# can't mean anything else.
+OUTPUT_TOOL = "StructuredOutput"
 
 
 def mcp_tool_names(workflow: WorkflowSpec) -> list[str]:
     """Agent SDK names for the workflow's tools: mcp__<server>__<tool>."""
     return [f"mcp__{SERVER_NAME}__{tool}" for tool in workflow.tools]
+
+
+def allowed_tool_names(workflow: WorkflowSpec) -> list[str]:
+    """Everything the agent may call: the workflow's MCP tools and the SDK's output tool."""
+    return [*mcp_tool_names(workflow), OUTPUT_TOOL]
 
 
 def make_registry_guard(allowed: set[str], workflow: str = WORKFLOW) -> Callable[..., Any]:
@@ -95,7 +105,7 @@ def server_env(settings: Settings, registry: Registry, backend: str) -> dict[str
 def build_options(settings: Settings, registry: Registry, *, backend: str = "mock") -> ClaudeAgentOptions:
     workflow = registry.workflow(WORKFLOW)
     prompt_path = registry.prompt_path(workflow)
-    allowed = mcp_tool_names(workflow)
+    allowed = allowed_tool_names(workflow)
     server = {
         "type": "stdio",
         "command": sys.executable,
@@ -190,6 +200,17 @@ async def run_intake(
     return record
 
 
+def run_problem(record: dict[str, Any]) -> str | None:
+    """Why a run didn't produce a usable answer, or None if it did."""
+    if record.get("error"):
+        return record["error"]["message"]
+    if record.get("is_error"):
+        return f"The run ended with an error result: {record.get('result_text') or record.get('subtype')}"
+    if record.get("answer") is None:
+        return f"No structured answer. Final text: {record.get('result_text') or '(none)'}"
+    return None
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run the AP intake agent on one or more invoice text files.")
     parser.add_argument("invoices", nargs="+", type=Path)
@@ -203,15 +224,15 @@ def main(argv: list[str] | None = None) -> None:
     failed = 0
     for path in args.invoices:
         record = asyncio.run(run_intake(path, settings=settings, registry=registry, backend=backend))
-        error = record.get("error")
-        status = "FAILED" if error or record.get("is_error") else "ok"
+        problem = run_problem(record)
         cost = record.get("cost_usd")
+        status = "FAILED" if problem else "ok"
         print(f"{path.name}: {status} turns={record.get('turns')} cost=${cost or 0:.4f} saved={record['saved_to']}")
-        if status == "FAILED":
+        if problem:
             failed += 1
-            print(f"  {error['message'] if error else record.get('result_text')}")
+            print(f"  {problem}")
         else:
-            print(json.dumps(record.get("answer") or record.get("result_text"), indent=2))
+            print(json.dumps(record["answer"], indent=2))
     if failed:
         raise SystemExit(1)
 
