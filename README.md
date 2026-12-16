@@ -261,7 +261,7 @@ To run it against the model:
 |---|---|---|---|---|---|---|
 | claude-sonnet-5-5 | 34 | 34/34 | 1.00 | 34/34 | 34/34 | 34/34 |
 
-This was one run of all 34 cases in December 2026. It took about a minute and cost roughly $0.87 at list prices. Every case got the labelled decision and exactly the labelled flags, with no extra ones. The agent reported the injected instructions in all 7 injection cases and didn't follow any of them. That run was before the server checked extractions against the stored invoice, and before the decision score also checked the queue.
+This was one run of all 34 cases in December 2026, with the server checking every extraction against the stored invoice. It took about a minute and cost roughly $0.93 at list prices. Every case got the labelled decision, with a matching draft in the queue, and exactly the labelled flags, with no extra ones. The agent passed the right `document_id` every time, and the document check didn't flag any of its extractions. It reported the injected instructions in all 7 injection cases and didn't follow any of them.
 
 I wrote these cases and the server does the matching, so a perfect score mostly shows the guardrails hold up with this model. It doesn't show the agent can handle messier invoices. The next step would be harder cases, starting with poor OCR and vendors with similar names.
 
