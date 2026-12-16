@@ -180,9 +180,7 @@ class ApprovalStore:
                     json.dumps(draft_match, default=str),
                 ),
             ).fetchall()
-        record = self.get(rows[0]["approval_id"])
-        assert record is not None
-        return record
+        return self._require(rows[0]["approval_id"])
 
     def get(self, approval_id: str) -> ApprovalRecord | None:
         with connect(self.db_path) as conn:
@@ -190,6 +188,12 @@ class ApprovalStore:
                 "SELECT * FROM approval WHERE UPPER(approval_id) = UPPER(?)", (approval_id.strip(),)
             ).fetchone()
         return _record(row) if row else None
+
+    def _require(self, approval_id: str) -> ApprovalRecord:
+        record = self.get(approval_id)
+        if record is None:
+            raise ApprovalStateError(f"{approval_id} was not found")
+        return record
 
     def list_approvals(self, status: str | None = None, limit: int = 200) -> list[ApprovalRecord]:
         sql, params = "SELECT * FROM approval", []
@@ -222,10 +226,10 @@ class ApprovalStore:
             where.append("UPPER(po_number) = UPPER(?)")
             params.append(po_number.strip())
         params.append(limit)
+        # Only the fixed clauses above go into the SQL text; every value is a ? parameter.
+        sql = f"SELECT * FROM approval WHERE {' AND '.join(where)} ORDER BY seq LIMIT ?"  # noqa: S608
         with connect(self.db_path) as conn:
-            rows = conn.execute(
-                f"SELECT * FROM approval WHERE {' AND '.join(where)} ORDER BY seq LIMIT ?", params
-            ).fetchall()
+            rows = conn.execute(sql, params).fetchall()
         return [_record(row) for row in rows]
 
     def pending_duplicates(
@@ -266,9 +270,7 @@ class ApprovalStore:
             )
             if cur.rowcount != 1:
                 raise ApprovalStateError(f"{approval_id} is not pending")
-        record = self.get(approval_id)
-        assert record is not None
-        return record
+        return self._require(approval_id)
 
     def set_bill_ref(self, approval_id: str, bill_ref: str) -> ApprovalRecord:
         with connect(self.db_path) as conn:
@@ -276,9 +278,7 @@ class ApprovalStore:
                 "UPDATE approval SET bill_ref = ? WHERE UPPER(approval_id) = UPPER(?) AND status = 'approved'",
                 (bill_ref, approval_id),
             )
-        record = self.get(approval_id)
-        assert record is not None
-        return record
+        return self._require(approval_id)
 
     def reopen(self, approval_id: str) -> None:
         """Undo a claim when the ERP refused to create the bill."""

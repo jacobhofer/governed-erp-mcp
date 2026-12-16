@@ -24,6 +24,9 @@ dev = [
     "pytest>=8.3",
     "claude-agent-sdk>=0.2.190",
     "inspect-ai>=0.3.290",
+    # Pinned so a new release can't change what CI reports.
+    "ruff==0.17.7",
+    "pyright[nodejs]==1.1.414",
 ]
 
 [project.scripts]
@@ -40,3 +43,22 @@ addopts = "-ra"
 filterwarnings = [
     "ignore::DeprecationWarning:inspect_ai.*",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "PIE", "RET", "RUF", "S"]
+# E501: the formatter wraps code, and long messages read better on one line.
+# SIM108: a ternary isn't always clearer than if/else.
+ignore = ["E501", "SIM108"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use assert, fake credentials and subprocesses on purpose.
+"tests/**" = ["S101", "S106", "S603"]
+
+[tool.pyright]
+include = ["src", "agent", "evals", "tests"]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"

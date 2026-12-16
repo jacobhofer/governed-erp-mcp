@@ -13,9 +13,9 @@ from governed_erp_mcp.erp.mock import MockERP
 from governed_erp_mcp.erp.seed import seed_mock_erp
 from governed_erp_mcp.matching import MatchConfig
 from governed_erp_mcp.models import Invoice
-from tests.helpers import make_invoice
 from governed_erp_mcp.registry import load_registry
 from governed_erp_mcp.server import Services
+from tests.helpers import make_invoice
 
 TODAY = date(2026, 12, 15)
 

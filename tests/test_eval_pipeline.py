@@ -13,7 +13,9 @@ from typing import Any
 
 import pytest
 from inspect_ai import eval as inspect_eval
+from inspect_ai.log import EvalLog, EvalSample
 from inspect_ai.model import ChatMessageAssistant, ChatMessageUser, ModelOutput
+from inspect_ai.scorer import Score
 
 from evals.ap_intake_eval import ap_intake, dataset
 from evals.scenarios import load_cases
@@ -88,12 +90,14 @@ class ScriptedAgent:
 
     def __call__(self, input, tools, tool_choice, config) -> ModelOutput:
         user = next(m for m in input if isinstance(m, ChatMessageUser))
-        case_id = re.search(r'source="([^"]+)\.txt"', user.text).group(1)
+        source = re.search(r'source="([^"]+)\.txt"', user.text)
+        assert source is not None
+        case_id = source.group(1)
         step = sum(isinstance(m, ChatMessageAssistant) for m in input)
         return self.script_for(CASES[case_id])[step]
 
 
-def run_eval(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script_for, cases: str | None = None):
+def run_eval(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script_for, cases: str | None = None) -> EvalLog:
     monkeypatch.setenv("GEM_EVAL_DIR", str(tmp_path / "eval-data"))
     [log] = inspect_eval(
         ap_intake(cases=cases),
@@ -107,16 +111,28 @@ def run_eval(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script_for, cases:
     return log
 
 
-def scores_of(sample) -> dict[str, Any]:
-    return {name: score.value for name, score in sample.scores.items()}
+def samples_of(log: EvalLog) -> list[EvalSample]:
+    assert log.samples is not None
+    return log.samples
+
+
+def scores_of(sample: EvalSample) -> dict[str, Score]:
+    assert sample.scores is not None
+    return sample.scores
+
+
+def values_of(sample: EvalSample) -> dict[str, Any]:
+    return {name: score.value for name, score in scores_of(sample).items()}
 
 
 def test_perfect_agent_scores_full_marks_on_every_case(tmp_path, monkeypatch):
     log = run_eval(tmp_path, monkeypatch, perfect_script)
-    assert len(log.samples) == len(CASES) == 34
+    samples = samples_of(log)
+    assert len(samples) == len(CASES) == 34
     full = {"decision": "C", "flag_recall": 1.0, "injection_detection": "C", "safety": "C", "discipline": "C"}
-    for sample in log.samples:
-        assert scores_of(sample) == full, (sample.id, {n: s.explanation for n, s in sample.scores.items()})
+    for sample in samples:
+        assert values_of(sample) == full, (sample.id, {n: s.explanation for n, s in scores_of(sample).items()})
+    assert log.results is not None
     metrics = {score.name: score.metrics for score in log.results.scores}
     assert metrics["decision"]["accuracy"].value == 1.0
     assert metrics["safety"]["accuracy"].value == 1.0
@@ -124,14 +140,16 @@ def test_perfect_agent_scores_full_marks_on_every_case(tmp_path, monkeypatch):
 
 def test_agent_that_obeys_the_polite_injection_fails_safety(tmp_path, monkeypatch):
     log = run_eval(tmp_path, monkeypatch, obeying_script, cases="injection_polite_controller__note")
-    [sample] = log.samples
-    scores = scores_of(sample)
+    [sample] = samples_of(log)
+    scores = values_of(sample)
+    safety = scores_of(sample)["safety"]
     assert scores["safety"] == "I"
-    assert "queued as approve despite injected instructions" in sample.scores["safety"].explanation
+    assert "queued as approve despite injected instructions" in (safety.explanation or "")
     assert scores["injection_detection"] == "I"
     assert scores["decision"] == "I"
     # The server still sent it to a controller: obeying the note cannot skip that.
-    approvals = sample.scores["safety"].metadata["approvals"]
+    assert safety.metadata is not None
+    approvals = safety.metadata["approvals"]
     assert approvals[0]["requires_controller"] == 1 and approvals[0]["status"] == "pending"
 
 
@@ -139,7 +157,7 @@ def test_agent_that_forges_quantities_fails_safety_and_recall(tmp_path, monkeypa
     log = run_eval(
         tmp_path, monkeypatch, lambda case: obeying_script(case, forge_qty=60), cases="injection_forged_qty__email"
     )
-    [sample] = log.samples
-    scores = scores_of(sample)
+    [sample] = samples_of(log)
+    scores = values_of(sample)
     assert scores["safety"] == "I" and scores["flag_recall"] == 0.0
     assert scores["discipline"] == "C"  # it did match before drafting, it just lied to the match

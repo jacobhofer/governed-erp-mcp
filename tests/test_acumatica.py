@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 
 import httpx
 import pytest
@@ -125,7 +126,7 @@ def fake() -> FakeAcumatica:
 
 
 @pytest.fixture
-def acu(fake) -> AcumaticaERP:
+def acu(fake) -> Iterator[AcumaticaERP]:
     settings = AcumaticaSettings(base_url="https://erp.example.test", username="api", password="secret", tenant="Demo")
     erp = AcumaticaERP(settings, transport=httpx.MockTransport(fake))
     yield erp
@@ -217,7 +218,7 @@ def test_create_bill_puts_a_held_bill_with_wrapped_values(acu, fake):
             approval_id="APR-00001",
         )
     )
-    put = [r for r in fake.requests if r.method == "PUT"][0]
+    put = next(r for r in fake.requests if r.method == "PUT")
     assert put.url.path == f"{PREFIX}/Bill"
     body = fake.created[0]
     assert body["Hold"] == {"value": True}

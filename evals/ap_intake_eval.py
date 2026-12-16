@@ -25,7 +25,7 @@ import os
 import re
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -101,7 +101,7 @@ def eval_root() -> Path:
     configured = os.environ.get("GEM_EVAL_DIR", "").strip()
     if configured:
         return Path(configured)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     return PROJECT_ROOT / "data" / "evals" / stamp
 
 
@@ -165,8 +165,7 @@ def intake_agent(prompt: str, tools: list[str], role: str, data_root: str) -> So
             submit=AgentSubmit(description="Submit the final JSON answer.", answer_only=True),
         )
         async with mcp_connection([erp_tools]):
-            state = await as_solver(agent)(state, generate)
-        return state
+            return await as_solver(agent)(state, generate)
 
     return solve
 

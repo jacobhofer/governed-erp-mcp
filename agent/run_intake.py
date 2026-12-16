@@ -1,6 +1,6 @@
 """Run the AP intake agent on invoices with the Claude Agent SDK.
 
-    python -m agent.run_intake samples/invoices/clean_email.txt
+    python -m agent.run_intake samples/invoices/clean__email.txt
     python -m agent.run_intake samples/invoices/*.txt --data-dir data
 
 Everything about the agent comes from the registry's ap_intake workflow: model,
@@ -29,9 +29,10 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, AsyncIterator, Callable
+from typing import Any
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -45,6 +46,7 @@ from claude_agent_sdk import (
     UserMessage,
     query,
 )
+from claude_agent_sdk.types import McpStdioServerConfig
 
 from governed_erp_mcp.config import Settings
 from governed_erp_mcp.intake import INTAKE_OUTPUT_SCHEMA, wrap_invoice
@@ -106,7 +108,7 @@ def build_options(settings: Settings, registry: Registry, *, backend: str = "moc
     workflow = registry.workflow(WORKFLOW)
     prompt_path = registry.prompt_path(workflow)
     allowed = allowed_tool_names(workflow)
-    server = {
+    server: McpStdioServerConfig = {
         "type": "stdio",
         "command": sys.executable,
         "args": ["-m", "governed_erp_mcp", "--role", workflow.role, "--workflow", WORKFLOW],
@@ -179,7 +181,7 @@ async def run_intake(
         "workflow": WORKFLOW,
         "model": options.model,
         "invoice": str(invoice_path),
-        "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "max_budget_usd": options.max_budget_usd,
         "tool_calls": [],
     }
@@ -193,7 +195,7 @@ async def run_intake(
     record["wall_s"] = round(time.monotonic() - started, 2)
 
     settings.runs_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out = settings.runs_dir / f"{stamp}-{invoice_path.stem}.json"
     out.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
     record["saved_to"] = str(out)

@@ -26,6 +26,7 @@ from governed_erp_mcp.normalize import (
 )
 
 Severity = Literal["block", "review"]
+PairedBy = Literal["line_number", "item_id", "description"]
 
 FLAG_SEVERITY: dict[str, Severity] = {
     "UNKNOWN_VENDOR": "block",
@@ -63,7 +64,8 @@ def _qty(value: Decimal) -> str:
 
 def _price(value: Decimal) -> str:
     """7.1 -> '7.10', 0.625 -> '0.625'."""
-    return str(money(value)) if -value.as_tuple().exponent <= 2 else format(value.normalize(), "f")
+    cents = money(value)
+    return str(cents) if cents == value else format(value.normalize(), "f")
 
 
 class Flag(BaseModel):
@@ -76,7 +78,7 @@ class Flag(BaseModel):
 class LineMatch(BaseModel):
     invoice_line: int
     po_line: int | None = None
-    paired_by: Literal["line_number", "item_id", "description"] | None = None
+    paired_by: PairedBy | None = None
     item_id: str | None = None
     description: str = ""
     quantity: float
@@ -110,7 +112,7 @@ class MatchResult(BaseModel):
     requires_controller: bool
     approver_role: Literal["ap_clerk", "controller"]
     allowed_recommendations: list[str]
-    pays_to: str | None = Field(None, description="Where a resulting bill would pay. Always the vendor record.")
+    pays_to: str | None = Field(default=None, description="Where a resulting bill would pay. Always the vendor record.")
     lines: list[LineMatch]
     duplicates: list[str] = Field(default_factory=list)
     controls: dict[str, float]
@@ -159,10 +161,10 @@ def _same_number(printed: str | None, on_file: str | None) -> bool:
 
 def pair_lines(
     invoice_lines: list[InvoiceLine], po_lines: list[POLine], min_similarity: float = 0.5
-) -> dict[int, tuple[POLine, str]]:
+) -> dict[int, tuple[POLine, PairedBy]]:
     """Pair invoice lines (by index) to PO lines: line number, then item ID, then description."""
     open_po = {line.line_number: line for line in po_lines}
-    pairs: dict[int, tuple[POLine, str]] = {}
+    pairs: dict[int, tuple[POLine, PairedBy]] = {}
 
     for i, inv in enumerate(invoice_lines):
         if inv.line_number is None or inv.line_number not in open_po:
@@ -211,7 +213,7 @@ def evaluate(
     threshold = D(config.controller_threshold_usd)
 
     # Arithmetic on the invoice itself.
-    computed = money(sum((D(l.quantity) * D(l.unit_price) for l in invoice.lines), Decimal(0)))
+    computed = money(sum((D(line.quantity) * D(line.unit_price) for line in invoice.lines), Decimal(0)))
     printed_total = money(D(invoice.total))
     for i, line in enumerate(invoice.lines, start=1):
         if line.amount is not None:
@@ -324,7 +326,7 @@ def evaluate(
                     continue
                 po_line, how = pairs[idx]
                 result.po_line = po_line.line_number
-                result.paired_by = how  # type: ignore[assignment]
+                result.paired_by = how
                 result.po_unit_cost = po_line.unit_cost
                 result.received_qty = po_line.received_qty
                 result.billed_qty = po_line.billed_qty

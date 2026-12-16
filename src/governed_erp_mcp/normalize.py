@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Iterable
 from difflib import SequenceMatcher
-from typing import Iterable, TypeVar
+from typing import TypeVar
 
 _WS = re.compile(r"\s+")
 _TOKEN = re.compile(r"[a-z0-9]+")
@@ -32,10 +33,6 @@ def name_similarity(a: str, b: str) -> float:
     overlap = len(ta & tb) / min(len(ta), len(tb))
     ratio = SequenceMatcher(None, " ".join(sorted(ta)), " ".join(sorted(tb))).ratio()
     return max(overlap, ratio if ratio >= 0.9 else 0.0)
-
-
-def same_name(a: str, b: str) -> bool:
-    return bool(name_tokens(a)) and name_tokens(a) == name_tokens(b)
 
 
 def vendor_name_matches(invoice_name: str, record_name: str) -> bool:
@@ -71,7 +68,13 @@ def normalize_item_id(value: str | None) -> str:
 T = TypeVar("T")
 
 
-def rank_by_name(query: str, items: Iterable[T], name_of, id_of, min_score: float = 0.5) -> list[tuple[float, T]]:
+def rank_by_name(
+    query: str,
+    items: Iterable[T],
+    name_of: Callable[[T], str],
+    id_of: Callable[[T], str],
+    min_score: float = 0.5,
+) -> list[tuple[float, T]]:
     """Rank items whose name looks like query. An exact ID match scores 1.0."""
     q = (query or "").strip()
     scored: list[tuple[float, T]] = []

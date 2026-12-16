@@ -228,7 +228,7 @@ class AcumaticaERP:
             order_date=_date(unwrap(record, "Date")),
             currency=unwrap(record, "CurrencyID", "USD") or "USD",
             description=unwrap(record, "Description"),
-            lines=sorted((self._po_line(d) for d in record.get("Details") or []), key=lambda l: l.line_number),
+            lines=sorted((self._po_line(d) for d in record.get("Details") or []), key=lambda line: line.line_number),
         )
 
     # ---- bills -------------------------------------------------------------------------------------
@@ -286,7 +286,9 @@ class AcumaticaERP:
             bill = self._bill(record)
             if wanted and normalize_invoice_number(bill.vendor_ref) != wanted:
                 continue
-            if po_number and not any((l.po_number or "").upper() == po_number.strip().upper() for l in bill.lines):
+            if po_number and not any(
+                (line.po_number or "").upper() == po_number.strip().upper() for line in bill.lines
+            ):
                 continue
             bills.append(bill)
         return bills[:limit]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from claude_agent_sdk import (
@@ -16,6 +17,7 @@ from claude_agent_sdk import (
     ToolUseBlock,
     UserMessage,
 )
+from claude_agent_sdk.types import McpStdioServerConfig
 
 import agent.run_intake as runner
 from agent.run_intake import allowed_tool_names, build_options, run_intake
@@ -40,15 +42,18 @@ def test_options_come_from_the_registry(settings, registry):
     assert options.max_turns == wf.max_turns
     assert options.output_format == {"type": "json_schema", "schema": INTAKE_OUTPUT_SCHEMA}
     assert options.system_prompt == registry.prompt_path(wf).read_text(encoding="utf-8")
-    assert "PreToolUse" in options.hooks
+    assert options.hooks and "PreToolUse" in options.hooks
 
 
 def test_mcp_server_is_the_governed_server_over_stdio(settings, registry):
-    server = build_options(settings, registry).mcp_servers["erp"]
-    assert server["type"] == "stdio" and server["command"] == sys.executable
-    assert server["args"] == ["-m", "governed_erp_mcp", "--role", "ap_agent", "--workflow", "ap_intake"]
-    assert server["env"]["GEM_DATA_DIR"] == str(settings.data_dir)
-    assert server["env"]["GEM_TODAY"] == "2026-12-15"
+    servers = build_options(settings, registry).mcp_servers
+    assert isinstance(servers, dict)
+    server = cast(McpStdioServerConfig, servers["erp"])
+    assert server.get("type") == "stdio" and server["command"] == sys.executable
+    assert server.get("args") == ["-m", "governed_erp_mcp", "--role", "ap_agent", "--workflow", "ap_intake"]
+    env = server.get("env") or {}
+    assert env["GEM_DATA_DIR"] == str(settings.data_dir)
+    assert env["GEM_TODAY"] == "2026-12-15"
 
 
 @pytest.mark.parametrize(
@@ -65,7 +70,9 @@ def test_mcp_server_is_the_governed_server_over_stdio(settings, registry):
     ],
 )
 async def test_pretooluse_hook_denies_anything_outside_the_registry(settings, registry, tool, allowed):
-    guard = build_options(settings, registry).hooks["PreToolUse"][0].hooks[0]
+    hooks = build_options(settings, registry).hooks
+    assert hooks is not None
+    guard: Any = hooks["PreToolUse"][0].hooks[0]  # it only reads tool_name, so a minimal input will do
     decision = await guard({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {}}, "t1", {"signal": None})
     if allowed:
         assert decision == {}
@@ -115,13 +122,14 @@ async def test_run_is_saved_with_calls_turns_and_cost(settings, registry, tmp_pa
         )
 
     record = await run_intake(invoice, settings=settings, registry=registry, query_fn=fake_query)
-    saved = json.loads(open(record["saved_to"], encoding="utf-8").read())
+    saved_text = Path(record["saved_to"]).read_text(encoding="utf-8")
+    saved = json.loads(saved_text)
     assert saved["turns"] == 4 and saved["cost_usd"] == 0.0123
     assert [c["name"] for c in saved["tool_calls"]] == ["mcp__erp__three_way_match", "Bash"]
     assert [c["is_error"] for c in saved["tool_calls"]] == [False, True]
     assert saved["answer"]["decision"] == "needs_review"
     assert saved["permission_denials"] == [{"tool_name": "Bash"}]
-    assert "2209987731" not in open(record["saved_to"], encoding="utf-8").read()
+    assert "2209987731" not in saved_text
     assert record["saved_to"].startswith(str(settings.runs_dir))
 
 

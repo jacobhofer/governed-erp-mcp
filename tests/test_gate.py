@@ -20,6 +20,12 @@ def refusals(audit) -> list[dict]:
     return [e for e in audit.entries() if e["event"] == "refusal"]
 
 
+def live_flags(refusal: GateRefusal) -> list[str]:
+    """Flag codes from the live re-check behind a refusal."""
+    assert refusal.match is not None
+    return refusal.match.flag_codes
+
+
 def price_variance_invoice():
     return make_invoice(
         vendor_id="V1002", vendor_name="Brindlewood Industrial Parts", invoice_number="BIP-55120", po_number="PO000102",
@@ -124,7 +130,7 @@ def test_live_recheck_catches_a_vendor_put_on_hold_after_drafting(gate, services
     with pytest.raises(GateRefusal) as info:
         gate.approve(approval_id, actor=CLERK)
     assert info.value.reason == "block_flags"
-    assert info.value.match.flag_codes == ["VENDOR_ON_HOLD"]
+    assert live_flags(info.value) == ["VENDOR_ON_HOLD"]
 
 
 def test_live_recheck_uses_current_receipts(gate, services, erp):
@@ -135,7 +141,7 @@ def test_live_recheck_uses_current_receipts(gate, services, erp):
     with pytest.raises(GateRefusal) as info:
         gate.approve(second, actor=CLERK)
     assert info.value.reason == "override_required"
-    assert "QTY_EXCEEDS_RECEIPT" in info.value.match.flag_codes
+    assert "QTY_EXCEEDS_RECEIPT" in live_flags(info.value)
 
 
 def test_original_can_be_approved_after_a_later_copy_is_queued(gate, services):
@@ -144,13 +150,13 @@ def test_original_can_be_approved_after_a_later_copy_is_queued(gate, services):
     # The copy is blocked while the original is pending...
     with pytest.raises(GateRefusal) as info:
         gate.approve(copy, actor=CLERK)
-    assert info.value.match.flag_codes == ["DUPLICATE_PENDING"]
+    assert live_flags(info.value) == ["DUPLICATE_PENDING"]
     # ...but the later copy does not block the original.
     assert gate.approve(original, actor=CLERK).record.status == "approved"
     # Once the original is posted, the copy is a duplicate of a posted bill.
     with pytest.raises(GateRefusal) as info:
         gate.approve(copy, actor=CLERK)
-    assert "DUPLICATE_INVOICE" in info.value.match.flag_codes
+    assert "DUPLICATE_INVOICE" in live_flags(info.value)
 
 
 def test_bank_change_never_changes_where_we_pay(gate, services, erp):
@@ -159,7 +165,7 @@ def test_bank_change_never_changes_where_we_pay(gate, services, erp):
     approval_id = draft(services, inv, recommendation="review")
     result = gate.approve(approval_id, actor=CLERK, override="Treasury called 555-0101; no change was requested")
     assert erp.vendor_bank_snapshot() == before
-    assert "****0093" in result.match.pays_to
+    assert result.match.pays_to is not None and "****0093" in result.match.pays_to
     assert "remit_to" not in result.bill.model_dump()
 
 

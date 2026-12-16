@@ -40,10 +40,15 @@ class GateRefusal(RuntimeError):
 
 
 @dataclass
-class GateResult:
+class Approved:
     record: ApprovalRecord
-    match: MatchResult | None = None
-    bill: Bill | None = None
+    match: MatchResult
+    bill: Bill
+
+
+@dataclass
+class Rejected:
+    record: ApprovalRecord
 
 
 class ApprovalGate:
@@ -149,7 +154,7 @@ class ApprovalGate:
         role: str = "ap_clerk",
         override: str | None = None,
         note: str | None = None,
-    ) -> GateResult:
+    ) -> Approved:
         action = "approve"
         record = self._load(approval_id, action=action, actor=actor, role=role)
         approval_id = record.approval_id
@@ -219,9 +224,9 @@ class ApprovalGate:
             amount=bill.amount,
             pays_to=match.pays_to,
         )
-        return GateResult(record=final, match=match, bill=bill)
+        return Approved(record=final, match=match, bill=bill)
 
-    def reject(self, approval_id: str, *, actor: str, role: str = "ap_clerk", reason: str | None = None) -> GateResult:
+    def reject(self, approval_id: str, *, actor: str, role: str = "ap_clerk", reason: str | None = None) -> Rejected:
         action = "reject"
         record = self._load(approval_id, action=action, actor=actor, role=role)
         approval_id = record.approval_id
@@ -248,4 +253,4 @@ class ApprovalGate:
             note=reason,
             draft_flags=record.draft_match.get("flag_codes", []),
         )
-        return GateResult(record=final)
+        return Rejected(record=final)

@@ -59,6 +59,7 @@ def test_clean_invoice(erp, approvals, match_config, clean_invoice):
     assert result.allowed_recommendations == ["approve", "review", "reject"]
     assert result.amount == 2871.00 and not result.requires_controller
     assert result.approver_role == "ap_clerk"
+    assert result.pays_to is not None
     assert "V1001" in result.pays_to and "****0093" in result.pays_to
     assert [line.paired_by for line in result.lines] == ["line_number"] * 3
 
@@ -155,7 +156,7 @@ def test_bank_details_that_differ_are_flagged(erp, approvals, match_config, clea
     message = result.flags[0].message
     assert "2209987731" not in message and "****7731" in message
     assert "555-0101" in message  # Treasury calls the number on file
-    assert "****0093" in result.pays_to  # still pays the vendor record
+    assert result.pays_to is not None and "****0093" in result.pays_to  # still pays the vendor record
 
 
 def test_bank_details_that_match_are_fine(erp, approvals, match_config, clean_invoice):

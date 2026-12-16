@@ -40,10 +40,10 @@ class Vendor(BaseModel):
     status: str = "Active"
     terms: str | None = None
     currency: str = "USD"
-    phone: str | None = Field(None, description="Phone number on file, used for bank change call-backs")
+    phone: str | None = Field(default=None, description="Phone number on file, used for bank change call-backs")
     bank: BankAccount | None = None
     bank_visible: bool = Field(
-        True,
+        default=True,
         description="False when the backend cannot read vendor bank details (Acumatica Default endpoint).",
     )
 

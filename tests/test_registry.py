@@ -102,7 +102,7 @@ def test_mcp_role_cannot_double_as_approver(raw):
 def test_missing_owner_is_refused(raw):
     bad = copy.deepcopy(raw)
     del bad["tools"]["find_bills"]["owner"]
-    with pytest.raises(RegistryError, match="tools.find_bills.owner"):
+    with pytest.raises(RegistryError, match=r"tools\.find_bills\.owner"):
         parse_registry(bad, REGISTRY)
 
 

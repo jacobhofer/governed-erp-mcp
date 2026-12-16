@@ -72,12 +72,14 @@ def test_create_bill_updates_billed_qty_and_holds(erp):
 
 
 def test_new_bill_has_no_way_to_set_bank_details():
-    with pytest.raises(ValidationError):
-        NewBill(
-            vendor_id="V1001",
-            vendor_ref="X",
-            lines=[BillLine(quantity=1, unit_cost=1)],
-            remit_to={"routing_number": "966000062", "account_number": "9901234418"},
+    with pytest.raises(ValidationError, match="remit_to"):
+        NewBill.model_validate(
+            {
+                "vendor_id": "V1001",
+                "vendor_ref": "X",
+                "lines": [{"quantity": 1, "unit_cost": 1}],
+                "remit_to": {"routing_number": "966000062", "account_number": "9901234418"},
+            }
         )
 
 

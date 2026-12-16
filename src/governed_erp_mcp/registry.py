@@ -44,8 +44,8 @@ class ApproverSpec(BaseModel):
 
 
 class Controls(BaseModel):
-    price_tolerance_pct: float = Field(2.0, gt=0)
-    controller_threshold_usd: float = Field(5000.0, gt=0)
+    price_tolerance_pct: float = Field(default=2.0, gt=0)
+    controller_threshold_usd: float = Field(default=5000.0, gt=0)
 
 
 class WorkflowSpec(BaseModel):
@@ -57,7 +57,7 @@ class WorkflowSpec(BaseModel):
     prompt: str
     tools: list[str] = Field(min_length=1)
     max_budget_usd: float = Field(gt=0)
-    max_turns: int = Field(20, gt=0)
+    max_turns: int = Field(default=20, gt=0)
     review_by: date
 
     def past_review(self, today: date) -> bool:

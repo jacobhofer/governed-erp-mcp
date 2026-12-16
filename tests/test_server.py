@@ -28,9 +28,9 @@ async def test_ap_agent_gets_every_tool(services):
     async with Client(build_server(services)) as client:
         tools = (await client.list_tools()).tools
     assert {t.name for t in tools} == ALL_TOOLS
-    by_name = {t.name: t for t in tools}
-    assert by_name["draft_bill"].annotations.read_only_hint is False
-    assert by_name["find_vendor"].annotations.read_only_hint is True
+    hints = {t.name: t.annotations.read_only_hint if t.annotations else None for t in tools}
+    assert hints["draft_bill"] is False
+    assert hints["find_vendor"] is True
     assert all(t.output_schema for t in tools)  # structured output on every tool
 
 

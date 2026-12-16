@@ -11,15 +11,17 @@ Exit codes: 0 done, 1 refused or a check failed, 2 bad usage or settings.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 from governed_erp_mcp.approvals import ApprovalRecord, ApprovalStore
-from governed_erp_mcp.audit import AuditError, AuditLog
+from governed_erp_mcp.audit import RESERVED_KEYS, AuditError, AuditLog
 from governed_erp_mcp.config import ConfigError, Settings
-from governed_erp_mcp.erp import ERPError, make_backend
+from governed_erp_mcp.erp import ERPBackend, ERPError, make_backend
 from governed_erp_mcp.erp.seed import seed_mock_erp
 from governed_erp_mcp.gate import ApprovalGate, GateRefusal
 from governed_erp_mcp.knowledge import ENFORCED_RULES, KnowledgeBase
@@ -52,7 +54,7 @@ def _table(headers: Sequence[str], rows: Iterable[Sequence[Any]]) -> str:
     return "\n".join(lines)
 
 
-def _gate(settings: Settings) -> tuple[ApprovalGate, Any]:
+def _gate(settings: Settings) -> tuple[ApprovalGate, ERPBackend]:
     registry = load_registry(settings.registry_path)
     erp = make_backend(settings, auto_seed=False)
     gate = ApprovalGate(
@@ -240,13 +242,13 @@ def cmd_audit_verify(args: argparse.Namespace) -> int:
     return 0 if result.ok else 1
 
 
+_TAIL_KEYS = ("tool", "approval_id", "decision", "outcome", "reason", "role")
+
+
 def _describe_entry(entry: dict[str, Any]) -> str:
-    skip = {"seq", "ts", "event", "actor", "prev_hash", "hash"}
-    parts = []
-    for key in ("tool", "approval_id", "decision", "outcome", "reason", "role"):
-        if entry.get(key) not in (None, ""):
-            parts.append(f"{key}={entry[key]}")
-    extra = sorted(k for k in entry if k not in skip and k not in {"tool", "approval_id", "decision", "outcome", "reason", "role"})
+    """The keys people scan for, then the names of the other fields."""
+    parts = [f"{key}={entry[key]}" for key in _TAIL_KEYS if entry.get(key) not in (None, "")]
+    extra = sorted(k for k in entry if k not in RESERVED_KEYS and k not in _TAIL_KEYS)
     if extra:
         parts.append("+" + ",".join(extra))
     return " ".join(parts)
@@ -402,11 +404,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def run(argv: list[str] | None = None) -> int:
+    # A Windows console may not be able to encode a vendor name; print an escape, never crash.
     for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.reconfigure(errors="backslashreplace")  # type: ignore[attr-defined]
-        except (AttributeError, ValueError):
-            pass
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

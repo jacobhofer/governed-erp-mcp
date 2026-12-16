@@ -7,9 +7,10 @@ Each doc starts with frontmatter:
     title: Approval thresholds
     owner: finance-policy
     review_by: 2027-03-31
-    source: Finance policy manual, section 3
+    source: Finance Policy Manual, chapter 3 (sample policy for this demo)
     rules:                       # optional, machine-readable
       ap.controller_threshold_usd: 5000
+      ap.human_approval_required: true
     ---
 
 search() returns cited chunks with owner and review date and warns when a
@@ -37,8 +38,7 @@ ENFORCED_RULES = {
 }
 
 _STOPWORDS = frozenset(
-    "a an and are as at be by for from has have if in into is it its of on or that the this to was were will "
-    "with we our you your do does not no can may must should what when which who how any all".split()
+    ["a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have", "if", "in", "into", "is", "it", "its", "of", "on", "or", "that", "the", "this", "to", "was", "were", "will", "with", "we", "our", "you", "your", "do", "does", "not", "no", "can", "may", "must", "should", "what", "when", "which", "who", "how", "any", "all"]
 )
 _TOKEN = re.compile(r"[a-z0-9]+")
 _THOUSANDS = re.compile(r"(?<=\d),(?=\d{3})")
@@ -96,7 +96,7 @@ class Conflict(BaseModel):
 
 
 def _split_frontmatter(text: str) -> tuple[str, str] | None:
-    text = text.lstrip("﻿")
+    text = text.lstrip("\ufeff")  # a byte order mark some editors add
     if not text.startswith("---"):
         return None
     lines = text.splitlines()
