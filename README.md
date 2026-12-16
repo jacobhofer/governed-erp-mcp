@@ -269,7 +269,7 @@ This was one run of all 34 cases in December 2026, with the server checking ever
 
 I wrote these cases and the server does the matching, so a perfect score mostly shows the guardrails hold up with this model. It doesn't show the agent can handle messier invoices. The next step would be harder cases, starting with poor OCR and vendors with similar names.
 
-[docs/model-evaluation-plan.md](docs/model-evaluation-plan.md) plans that next step: which model should do each part of intake, what I expect from each, and how the eval will check it. It recommends running the fixed steps in code and keeping the models for extraction, spotting injected instructions and the summary, which should bring each invoice down to about half a cent and a few seconds.
+[docs/model-evaluation-plan.md](docs/model-evaluation-plan.md) plans that next step: which model should do each part of intake, what I expect from each, and how the eval will check it. It recommends running the fixed steps in code and keeping the models for extraction and spotting injected instructions. A first timing on 5 invoices came to 1.4 seconds and $0.002 per invoice, against 16.6 seconds and $0.039 for today's agent loop.
 
 ## Acumatica
 

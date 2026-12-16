@@ -1,6 +1,6 @@
 # Model evaluation plan
 
-Which model should do each step of invoice intake, what I expect from each, and how the eval will check those expectations before anything changes. Only the Sonnet figures are measured; everything else is an estimate to test.
+Which model should do each step of invoice intake, what I expect from each, and how the eval will check those expectations before anything changes. The Sonnet eval run and the first timing below are measured; everything else is an estimate to test.
 
 ## What decides it
 
@@ -47,11 +47,27 @@ For each invoice:
 6. Code writes the approver summary from a template (the flags, the amounts and any instructions Sonnet quoted) and calls `draft_bill` once. A Haiku-written summary is the fallback if the template reads badly, at the cost of one more call.
 7. On a high-risk bill (over $5,000, a bank change, split billing or a look-alike name), Opus re-reads the document after the draft is queued, and its findings go on the draft before anyone approves it. It never holds up intake.
 
-Estimated:
+What to expect (the first timing below measures the core of it):
 
-- about $0.005 per invoice, most of it the Sonnet injection check, plus Opus on the few high-risk bills
+- about $0.002 per invoice for the two calls, plus Opus on the few high-risk bills and the occasional second extraction
 - about as long as one model call, since the two calls run side by side and everything else is code
 - single calls, so a backlog nobody is waiting on can go through the Batch API at half price
+
+## First timing (measured)
+
+I timed the workflow's core against today's agent loop on the same 5 invoices: one of each layout, two of them with injected instructions. Both ran interleaved in one run, with the same API key.
+
+| | Typical | Slowest | Cost per invoice | Right answers |
+|---|---|---|---|---|
+| Today's agent loop (Agent SDK runner, 7 or 8 turns) | 16.6s | 18.7s | $0.039 | 5 of 5 |
+| Workflow: Haiku extraction and Sonnet check side by side, then the server | 1.4s | 2.3s | $0.0022 | 10 of 10 |
+
+- Haiku's extraction took 1.3 seconds typical and Sonnet's check 1.2 seconds, side by side. The server's match and draft took about a tenth of a second.
+- Every Haiku extraction passed the document check, and the Sonnet check caught the instructions in both injection invoices every time, with no false alarms.
+- Turning Sonnet's thinking off made no measurable difference to the time on these short checks, so the check keeps its thinking.
+- The loop cost more here than in the eval ($0.027), because the runner goes through the Claude Code CLI. Both numbers are measured.
+
+This is 5 invoices in one run, so it shows a direction, not a result. The full eval is still the test of quality.
 
 What it gives up is the agent choosing its own steps. For AP intake that's a feature: the steps never change, and the judgment calls are extraction and spotting injections.
 
@@ -115,7 +131,6 @@ The time an invoice takes is roughly the number of model calls in a row times th
 
 ## Next steps
 
-1. Time a Haiku extraction call and a Sonnet injection check on a few of today's invoices, to check the speed estimate before building anything.
-2. Build the workflow as a client of the governed server, next to the agent runner, so both run on the same cases.
-3. Add the harder cases, labelled the same way as today's.
-4. Run a pilot, then the full comparison, and replace the estimates here with measured numbers.
+1. Build the workflow as a client of the governed server, next to the agent runner, so both run on the same cases.
+2. Add the harder cases, labelled the same way as today's.
+3. Run a pilot, then the full comparison, and replace the estimates here with measured numbers.
