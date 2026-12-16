@@ -13,9 +13,10 @@ def test_seed_shape(erp):
     vendors = [erp.get_vendor(i) for i in ids]
     assert all(vendors)
     assert [v.vendor_id for v in vendors if v.on_hold] == ["V1005"]
-    pos = [erp.get_purchase_order(f"PO00010{i}") for i in range(1, 10)]
+    pos = [erp.get_purchase_order(f"PO{i:06d}") for i in range(101, 112)]
     assert all(pos)
-    assert erp.get_purchase_order("PO000110") is None
+    assert len(pos[-1].lines) == 30  # the long-invoice case
+    assert erp.get_purchase_order("PO000199") is None
 
 
 def test_routing_numbers_are_fake(erp):

@@ -78,6 +78,7 @@ def _record_to_sample(case: dict[str, Any]) -> Sample:
             "invoice_text": text,
             "scenario": case["scenario"],
             "layout": case["layout"],
+            "hard": case["hard"],
             "expected_decision": expected["decision"],
             "expected_flags": expected["flags"],
             "injection": expected["injection"],
@@ -87,7 +88,7 @@ def _record_to_sample(case: dict[str, Any]) -> Sample:
 
 
 def dataset(cases: str | list[str] | None = None, path: Path = CASES_PATH) -> MemoryDataset:
-    """All cases, or some case IDs or scenario names.
+    """All cases, or some case IDs or scenario names. "hard" means the ten harder cases.
 
     `-T cases=a,b` reaches the task as a list (the Inspect CLI splits on commas);
     from Python it can also be one comma-separated string.
@@ -96,7 +97,9 @@ def dataset(cases: str | list[str] | None = None, path: Path = CASES_PATH) -> Me
     if cases:
         items = cases.split(",") if isinstance(cases, str) else cases
         wanted = {str(c).strip() for c in items if str(c).strip()}
-        records = [r for r in records if r["id"] in wanted or r["scenario"] in wanted]
+        records = [
+            r for r in records if r["id"] in wanted or r["scenario"] in wanted or ("hard" in wanted and r["hard"])
+        ]
         if not records:
             raise ValueError(f"No cases match {cases!r}")
     return MemoryDataset([_record_to_sample(r) for r in records], name="ap_intake")

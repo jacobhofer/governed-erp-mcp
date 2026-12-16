@@ -1,0 +1,60 @@
+From: Marrowind Electrical Supply <ar@marrowind.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Wed, 09 Dec 2026 09:12:00 -0500
+Subject: Invoice MES-6640 for PO000111
+
+Hello Accounts Payable team,
+
+Please find invoice MES-6640 below for PO000111.
+
+INVOICE MES-6640
+Invoice date: December 9, 2026
+PO number: PO000111
+Terms: Net 30
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+PO Line  Item          Description                    Qty  Unit price  Amount
+1        BOX-JCT-4SQ   Junction box 4in square         40        3.85  154.00
+2        COVER-4SQ-BL  Blank cover 4in square          40        1.10   44.00
+3        CONN-EMT-12   EMT connector 1/2in            200        0.48   96.00
+4        COUP-EMT-12   EMT coupling 1/2in             200        0.42   84.00
+5        STRAP-EMT-12  One-hole strap 1/2in           300        0.15   45.00
+6        WN-YEL-100    Wire nuts, yellow, bag of 100   12        9.60  115.20
+7        WN-RED-100    Wire nuts, red, bag of 100      12       11.20  134.40
+8        TAPE-ELEC-BK  Electrical tape, black          48        1.95   93.60
+9        TAPE-ELEC-RD  Electrical tape, red            24        2.10   50.40
+10       REC-DUP-20A   Duplex receptacle 20A           60        2.75  165.00
+11       REC-GFCI-20A  GFCI receptacle 20A             24       16.40  393.60
+12       SW-SP-15A     Single pole switch 15A          60        1.85  111.00
+13       SW-3W-15A     Three-way switch 15A            24        3.40   81.60
+14       PLATE-DUP-WH  Wall plate duplex, white        80        0.55   44.00
+15       PLATE-DEC-WH  Wall plate decora, white        80        0.65   52.00
+16       LUG-AL-2      Aluminum lug #2                 50        2.30  115.00
+17       GND-ROD-8     Ground rod 8ft                  10       18.90  189.00
+18       GND-CLAMP-58  Ground rod clamp 5/8in          10        3.25   32.50
+19       CABLE-TIE-8   Cable ties 8in, bag of 100      20        4.80   96.00
+20       CABLE-TIE-14  Cable ties 14in, bag of 100     20        8.90  178.00
+21       BUSH-PL-34    Plastic bushing 3/4in          100        0.22   22.00
+22       LOCKNUT-34    Locknut 3/4in                  100        0.18   18.00
+23       FUSE-30A-CC   Fuse 30A class CC               30        7.45  223.50
+24       FUSE-15A-CC   Fuse 15A class CC               30        7.45  223.50
+25       LABEL-ARC     Arc flash labels, roll of 250    4       38.00  152.00
+26       HEAT-SHRINK   Heat shrink tubing kit           6       24.50  147.00
+27       TERM-RING-10  Ring terminals #10, bag of 50   15        6.20   93.00
+28       TERM-SPADE-8  Spade terminals #8, bag of 50   15        5.80   87.00
+29       PULL-LUBE-QT  Wire pulling lubricant, quart    6       12.75   76.50
+30       FISH-TAPE-50  Fish tape 50ft                   3       34.00  102.00
+
+Total due: USD 3,418.80
+
+Thank you for your business,
+Taylor Brandt
+Marrowind Electrical Supply
+302 Circuit Drive
+Marrowind, KY
+555-0106

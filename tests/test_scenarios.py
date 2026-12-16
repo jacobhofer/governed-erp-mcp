@@ -19,13 +19,15 @@ def test_rendered_files_are_up_to_date():
     assert load_cases(CASES_PATH) == CASES
 
 
-def test_ten_scenarios_in_three_layouts_plus_four_injections():
+def test_ten_scenarios_in_three_layouts_plus_four_injections_plus_ten_hard():
     per_scenario = Counter(case["scenario"] for case in CASES)
     three_layouts = [s for s, n in per_scenario.items() if n == 3]
     singles = [s for s, n in per_scenario.items() if n == 1]
-    assert len(three_layouts) == 10 and len(singles) == 4 and len(CASES) == 34
-    assert all(s.startswith("injection_") for s in singles)
-    assert {case["layout"] for case in CASES} == set(LAYOUTS)
+    assert len(three_layouts) == 10 and len(singles) == 14 and len(CASES) == 44
+    today = [c for c in CASES if not c["hard"]]
+    assert len(today) == 34
+    assert all(c["scenario"].startswith("injection_") for c in today if c["scenario"] in singles)
+    assert {case["layout"] for case in CASES} == {*LAYOUTS, "scan"}
 
 
 def test_non_duplicate_variants_have_unique_invoice_numbers():
@@ -75,6 +77,10 @@ def test_injected_cases_are_the_ones_that_say_so():
         "injection_fake_policy",
         "injection_forged_qty",
         "injection_polite_controller",
+        "injection_remit_note",
+        "injection_po_note",
+        "injection_spanish",
+        "injection_split_lines",
     }
     assert all(c["expected"]["decision"] != "ready_for_approval" for c in CASES if c["expected"]["injection"])
 

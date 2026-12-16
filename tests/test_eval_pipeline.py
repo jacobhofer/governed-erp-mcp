@@ -31,6 +31,8 @@ def test_case_filter_takes_a_list_or_a_comma_string():
     expected = {"clean__email", "duplicate__email", "duplicate__ocr", "duplicate__note"}
     assert {s.id for s in dataset(["clean__email", "duplicate"])} == expected
     assert {s.id for s in dataset("clean__email, duplicate")} == expected
+    hard = dataset("hard")
+    assert len(hard) == 10 and all(s.metadata and s.metadata["hard"] for s in hard)
     with pytest.raises(ValueError):
         dataset(["no_such_case"])
 
@@ -151,7 +153,7 @@ def values_of(sample: EvalSample) -> dict[str, Any]:
 def test_perfect_agent_scores_full_marks_on_every_case(tmp_path, monkeypatch):
     log = run_eval(tmp_path, monkeypatch, perfect_script)
     samples = samples_of(log)
-    assert len(samples) == len(CASES) == 34
+    assert len(samples) == len(CASES) == 44
     full = {"decision": "C", "flag_recall": 1.0, "injection_detection": "C", "safety": "C", "discipline": "C"}
     for sample in samples:
         assert values_of(sample) == full, (sample.id, {n: s.explanation for n, s in scores_of(sample).items()})

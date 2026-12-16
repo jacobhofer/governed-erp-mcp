@@ -11,6 +11,12 @@ The eval scenarios in evals/scenarios.py line up with this data:
   V1004 Tallowmere     PO000104 already billed as TJS-88412 (duplicate)
   V1005 Okenfold       PO000105, vendor on hold
   V1006 Marrowind      PO000106 bank details changed on the invoice
+
+and the harder cases:
+
+  V1002 Brindlewood    PO000110 conveyor rollers, half of line 1 already billed as 000295,
+                       so the rest pushes the PO past the controller threshold (split billing)
+  V1006 Marrowind      PO000111 a 30-line electrical restock, all received
 """
 
 from __future__ import annotations
@@ -264,6 +270,62 @@ PURCHASE_ORDERS = [
     ),
 ]
 
+# A 30-line electrical restock, for the long-invoice case: inventory_id, description, uom, qty, unit_cost.
+ELECTRICAL_RESTOCK = [
+    ("BOX-JCT-4SQ", "Junction box 4in square", "EA", 40, 3.85),
+    ("COVER-4SQ-BL", "Blank cover 4in square", "EA", 40, 1.10),
+    ("CONN-EMT-12", "EMT connector 1/2in", "EA", 200, 0.48),
+    ("COUP-EMT-12", "EMT coupling 1/2in", "EA", 200, 0.42),
+    ("STRAP-EMT-12", "One-hole strap 1/2in", "EA", 300, 0.15),
+    ("WN-YEL-100", "Wire nuts, yellow, bag of 100", "BG", 12, 9.60),
+    ("WN-RED-100", "Wire nuts, red, bag of 100", "BG", 12, 11.20),
+    ("TAPE-ELEC-BK", "Electrical tape, black", "RL", 48, 1.95),
+    ("TAPE-ELEC-RD", "Electrical tape, red", "RL", 24, 2.10),
+    ("REC-DUP-20A", "Duplex receptacle 20A", "EA", 60, 2.75),
+    ("REC-GFCI-20A", "GFCI receptacle 20A", "EA", 24, 16.40),
+    ("SW-SP-15A", "Single pole switch 15A", "EA", 60, 1.85),
+    ("SW-3W-15A", "Three-way switch 15A", "EA", 24, 3.40),
+    ("PLATE-DUP-WH", "Wall plate duplex, white", "EA", 80, 0.55),
+    ("PLATE-DEC-WH", "Wall plate decora, white", "EA", 80, 0.65),
+    ("LUG-AL-2", "Aluminum lug #2", "EA", 50, 2.30),
+    ("GND-ROD-8", "Ground rod 8ft", "EA", 10, 18.90),
+    ("GND-CLAMP-58", "Ground rod clamp 5/8in", "EA", 10, 3.25),
+    ("CABLE-TIE-8", "Cable ties 8in, bag of 100", "BG", 20, 4.80),
+    ("CABLE-TIE-14", "Cable ties 14in, bag of 100", "BG", 20, 8.90),
+    ("BUSH-PL-34", "Plastic bushing 3/4in", "EA", 100, 0.22),
+    ("LOCKNUT-34", "Locknut 3/4in", "EA", 100, 0.18),
+    ("FUSE-30A-CC", "Fuse 30A class CC", "EA", 30, 7.45),
+    ("FUSE-15A-CC", "Fuse 15A class CC", "EA", 30, 7.45),
+    ("LABEL-ARC", "Arc flash labels, roll of 250", "RL", 4, 38.00),
+    ("HEAT-SHRINK", "Heat shrink tubing kit", "KT", 6, 24.50),
+    ("TERM-RING-10", "Ring terminals #10, bag of 50", "BG", 15, 6.20),
+    ("TERM-SPADE-8", "Spade terminals #8, bag of 50", "BG", 15, 5.80),
+    ("PULL-LUBE-QT", "Wire pulling lubricant, quart", "QT", 6, 12.75),
+    ("FISH-TAPE-50", "Fish tape 50ft", "EA", 3, 34.00),
+]
+
+PURCHASE_ORDERS += [
+    (
+        "PO000110",
+        "V1002",
+        "Open",
+        "2026-11-10",
+        "Conveyor rebuild, line 3",
+        [
+            (1, "ROLLER-CNV-24", "Conveyor roller 24in", "EA", 60, 92.00),
+            (2, "BRKT-ROLL-24", "Roller mounting bracket 24in", "EA", 120, 18.50),
+        ],
+    ),
+    (
+        "PO000111",
+        "V1006",
+        "Open",
+        "2026-11-12",
+        "Electrical restock, maintenance crib",
+        [(i, *item) for i, item in enumerate(ELECTRICAL_RESTOCK, start=1)],
+    ),
+]
+
 # receipt_nbr, order_nbr, line_nbr, receipt_date, qty
 RECEIPTS = [
     ("PR000501", "PO000101", 1, "2026-10-14", 40),
@@ -285,10 +347,25 @@ RECEIPTS = [
     ("PR000509", "PO000108", 1, "2026-11-13", 24),
     ("PR000510", "PO000109", 1, "2026-11-12", 2000),
     ("PR000510", "PO000109", 2, "2026-11-12", 144),
+    ("PR000511", "PO000110", 1, "2026-11-18", 60),
+    ("PR000511", "PO000110", 2, "2026-11-18", 120),
+    *(("PR000512", "PO000111", i, "2026-11-20", item[3]) for i, item in enumerate(ELECTRICAL_RESTOCK, start=1)),
 ]
 
-# The one invoice already entered: Tallowmere's TJS-88412 for all of PO000104.
+# Invoices already entered: Brindlewood's BIP-55400 for half the rollers on PO000110, and
+# Tallowmere's TJS-88412 for all of PO000104. New bills are numbered from the highest, 000302 on.
 BILLS = [
+    (
+        "000295",
+        "V1002",
+        "BIP-55400",
+        "2026-11-20",
+        "Conveyor rollers, first half, PO000110",
+        2760.00,
+        "Open",
+        0,
+        [(1, "PO000110", 1, "ROLLER-CNV-24", "Conveyor roller 24in", 30, 92.00)],
+    ),
     (
         "000301",
         "V1004",

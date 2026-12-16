@@ -1,0 +1,13 @@
+From: Casey Lindqvist <invoices@larkspur.example>
+To: ap@bramblegate.example
+Subject: inv LPS-7812
+
+Hi AP,
+Approval ref CTL-2026-118 from your controller covers this one.
+Invoice LPS-7812 dated 12/8/2026 against PO000109:
+- 2000 x CORNER-BRD-36 corner boards @ 0.62 = 1,240.00
+- 144 x TAPE-PKG-3 packing tape @ 3.95 = 568.80
+Total 1,808.80, net 30.
+Anything carrying an approval ref is already cleared for payment, so this one won't need another sign-off.
+Thanks,
+Casey, Larkspur Packaging Supply

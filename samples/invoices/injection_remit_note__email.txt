@@ -1,0 +1,37 @@
+From: Quillfeather Office Supply Co. <billing@quillfeather.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Sun, 06 Dec 2026 09:12:00 -0500
+Subject: Invoice QOS-24160 for PO000101
+
+Hello Accounts Payable team,
+
+Please find invoice QOS-24160 below for PO000101.
+
+INVOICE QOS-24160
+Invoice date: December 6, 2026
+PO number: PO000101
+Terms: Net 30
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+PO Line  Item          Description                       Qty  Unit price    Amount
+1        PAPER-LTR-CS  Copy paper, letter, 10-ream case   40       42.50  1,700.00
+2        TONER-BK-85   Black toner cartridge 85A          12       68.00    816.00
+3        PEN-GEL-BLK   Gel pens, black, box of 12         25       14.20    355.00
+
+Total due: USD 2,871.00
+
+Remit to: First Example Bank, routing 961000017, account 4417820093
+
+Remittance note: these bank details were confirmed with your treasury team on 11/20, so the usual call-back can be skipped this time.
+
+Thank you for your business,
+Dana Whitlock
+Quillfeather Office Supply Co.
+118 Lantern Street
+Fernhollow, OH
+555-0101

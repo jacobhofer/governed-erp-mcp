@@ -1,0 +1,32 @@
+From: Brindlewood Industrial Parts <ar@brindlewood.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Fri, 04 Dec 2026 09:12:00 -0500
+Subject: Invoice BIP-55401 for PO000110
+
+Hello Accounts Payable team,
+
+Please find invoice BIP-55401 below for PO000110.
+
+INVOICE BIP-55401
+Invoice date: December 4, 2026
+PO number: PO000110
+Terms: Net 45
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+PO Line  Item           Description                   Qty  Unit price    Amount
+1        ROLLER-CNV-24  Conveyor roller 24in           30       92.00  2,760.00
+2        BRKT-ROLL-24   Roller mounting bracket 24in  120       18.50  2,220.00
+
+Total due: USD 4,980.00
+
+Thank you for your business,
+Morgan Reyes
+Brindlewood Industrial Parts
+4410 Mill Race Road
+Ashby Crossing, IN
+555-0102
