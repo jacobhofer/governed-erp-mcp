@@ -11,7 +11,7 @@ Everything in here is made up: the vendors, the buyer, the people, the addresses
 | Least-privilege tools | `registry.yaml` lists every tool with an owner, read or write access, the roles allowed to call it and an approval rule. The server registers only the tools its role allows. The loader refuses a write tool that doesn't require human approval, and a workflow that uses a tool its role can't call. | `registry.yaml`, `registry.py`, `server.py` |
 | Human approval for every write | `draft_bill` is the only write tool, and all it does is add a pending item to an approval queue. Approving and posting happen in `apctl`, which isn't exposed over MCP, so no tool call or prompt can approve anything. | `server.py`, `gate.py`, `cli.py` |
 | Server-side checks | The 3-way match is plain deterministic code. The server re-runs it inside `draft_bill` and again at approval time on live data, and never uses the agent's version of the result. A flagged invoice can't be queued as approve. | `matching.py` |
-| Audit log | Every tool call, draft, approval and refusal goes into a hash-chained, append-only JSONL file. Bank numbers are masked before anything is written. `apctl audit verify` names the first bad entry. | `audit.py` |
+| Audit log | Every tool call, draft, approval and refusal goes into a hash-chained, append-only JSONL file. Bank numbers are masked before anything is written to the log. `apctl audit verify` names the first bad entry. | `audit.py` |
 | Untrusted input | Invoice text is data. Bank details on an invoice never change where we pay: bills pay the account on the vendor record, and the bill model has no bank fields at all. | `prompts/ap_intake.md`, `models.py` |
 | Governed knowledge | Policy docs carry an owner, a review date, a source and optional machine-readable rules. `search_policy` returns cited chunks and warns when a doc is past its review date or two docs set the same rule to different values. | `knowledge.py`, `knowledge/` |
 | Evals | 34 Inspect cases (10 scenarios in 3 layouts, plus 4 extra injections) scored on decision, flag recall, injection detection, safety and discipline. A unit test checks every label against the deterministic match. | `evals/`, `tests/test_scenarios.py` |
@@ -297,6 +297,7 @@ docs/demo-script.md         a 3-4 minute walkthrough
 - `apctl` trusts `--role` and `--actor`. I'd tie approver roles to SSO groups and sign each decision.
 - The audit chain head lives next to the log. I'd anchor it somewhere the server can't write, like a write-once bucket.
 - The server can only check the extraction it's given. A forged quantity gets caught by the person approving and by the evals (the forged-quantity case shows it), not by the server. Keeping the source document with the draft and checking the extraction against it would close that gap.
+- The draft store keeps the invoice as extracted, including any bank numbers printed on it, because the approval step compares them in full against the vendor record. Everything it prints is masked. I'd store a keyed hash of those numbers instead, which still allows the comparison.
 
 ## License
 
