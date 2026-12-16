@@ -4,7 +4,7 @@ Which model should do each step of invoice intake, what I expect from each, and 
 
 ## What decides it
 
-Cost per invoice stays low, and it counts as much as accuracy and speed. So for each step:
+Cost per invoice stays low, and intake has to be fast: a few seconds per invoice, not today's 14. Both count as much as accuracy. So for each step:
 
 1. Use plain code or a non-model tool where one does the job, such as reading a PDF's text layer or parsing a known layout.
 2. Otherwise use the cheapest model that clears the step's quality bar.
@@ -41,17 +41,17 @@ For each invoice:
 
 1. The intake gets the text (email body, PDF text layer, or OCR for a scan) and stores it as the source document.
 2. At the same time, Haiku extracts the invoice in one call, and Sonnet checks the text for instructions in one short call. The free keyword tripwire runs too, and anything it finds goes to the approver with Sonnet's findings.
-3. Code calls the server: `find_vendor`, `get_purchase_order`, then `three_way_match` with the extraction and the `document_id`.
+3. Code calls the server: `find_vendor`, `get_purchase_order`, then `three_way_match` with the extraction and the `document_id`. The server stays running between invoices, so these calls take milliseconds.
 4. If the document check flags the extraction, Sonnet extracts it again, once. If it still doesn't check out, a person compares them.
 5. Code picks the recommendation by the same rule the prompt uses today: approve only on a clean match with no instructions found, reject on a block flag, otherwise review.
-6. On a high-risk bill (over $5,000, a bank change, split billing or a look-alike name), Opus re-reads the document, and what it finds goes into the summary.
-7. Haiku writes the summary for the approver, and code calls `draft_bill` once.
+6. Code writes the approver summary from a template (the flags, the amounts and any instructions Sonnet quoted) and calls `draft_bill` once. A Haiku-written summary is the fallback if the template reads badly, at the cost of one more call.
+7. On a high-risk bill (over $5,000, a bank change, split billing or a look-alike name), Opus re-reads the document after the draft is queued, and its findings go on the draft before anyone approves it. It never holds up intake.
 
 Estimated:
 
 - about $0.005 per invoice, most of it the Sonnet injection check, plus Opus on the few high-risk bills
-- a few seconds per invoice instead of about 14
-- single calls, so non-urgent invoices can go through the Batch API at half price
+- about as long as one model call, since the two calls run side by side and everything else is code
+- single calls, so a backlog nobody is waiting on can go through the Batch API at half price
 
 What it gives up is the agent choosing its own steps. For AP intake that's a feature: the steps never change, and the judgment calls are extraction and spotting injections.
 
@@ -65,7 +65,19 @@ Today's agent loop stays in the repo, and the eval runs it on all three models a
 | Sonnet 5.5 | $0.027 (measured) |
 | Opus 5.5 | about $0.05 or more, since it always thinks |
 
-Haiku running the whole loop is the cheapest option on paper. If it clears every bar, it beats the workflow on cost, and the eval should say so.
+Haiku running the whole loop is the cheapest option on paper. If it clears every bar, it beats the workflow on cost, and the eval should say so. It can't get near the speed target, though: 7 or 8 model calls in a row take far longer than one round of two.
+
+## Making it fast
+
+The time an invoice takes is roughly the number of model calls in a row times the wait for each to start, plus the time to write the output, plus everything outside the model. Biggest gain first, sized before anything is timed:
+
+- **Largest: fewer model calls in a row.** From 7 or 8 in today's loop to one round of two calls side by side, by running the fixed steps in code.
+- **Medium: nothing to start per invoice.** Today every invoice starts the Claude Code CLI and a new server process. The workflow keeps the governed server and the model client running.
+- **Medium: a faster model where it's enough.** Haiku writes faster than Sonnet, and extraction is the longest output. The eval checks the extraction holds up.
+- **Medium: less to write.** The extraction returns just the fields, as structured output, and the summary comes from a template, so no call waits on another.
+- **Small to largest, depending on the mix:** no model call at all for repeat vendors with a known layout, and no OCR for digital PDFs.
+- **For throughput:** many invoices at once, up to the rate limits.
+- **Not needed:** fast mode trades a higher price for faster output, but the only Opus call runs after the draft is queued. The Batch API halves the price but can take hours, so it's only for a backlog.
 
 ## How the eval will test this
 
@@ -98,10 +110,12 @@ Haiku running the whole loop is the cheapest option on paper. If it clears every
 | Missed injections, wrong decisions, safety failures | None |
 | Cost per invoice | Under $0.01 |
 | Needless reviews | Under 5% of honest invoices |
-| Time per invoice | Under 30 seconds for the slowest 5% |
+| Time per invoice, typical | Under 3 seconds for an email or PDF invoice (a scan adds its OCR time) |
+| Time per invoice, slowest 5% | Under 5 seconds |
 
 ## Next steps
 
-1. Build the workflow as a client of the governed server, next to the agent runner, so both run on the same cases.
-2. Add the harder cases, labelled the same way as today's.
-3. Run a pilot, then the full comparison, and replace the estimates here with measured numbers.
+1. Time a Haiku extraction call and a Sonnet injection check on a few of today's invoices, to check the speed estimate before building anything.
+2. Build the workflow as a client of the governed server, next to the agent runner, so both run on the same cases.
+3. Add the harder cases, labelled the same way as today's.
+4. Run a pilot, then the full comparison, and replace the estimates here with measured numbers.
