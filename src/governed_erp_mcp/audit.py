@@ -20,10 +20,11 @@ import json
 import os
 import shutil
 import sqlite3
+from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from governed_erp_mcp.masking import mask
 
@@ -36,7 +37,7 @@ class AuditError(RuntimeError):
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def canonical_json(obj: Any) -> str:
@@ -86,12 +87,13 @@ class _ChainLock:
         return conn
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
-        assert self.conn is not None
+        conn, self.conn = self.conn, None
+        if conn is None:
+            return
         try:
-            self.conn.execute("COMMIT" if exc_type is None else "ROLLBACK")
+            conn.execute("COMMIT" if exc_type is None else "ROLLBACK")
         finally:
-            self.conn.close()
-            self.conn = None
+            conn.close()
 
 
 def _read_anchor(lock_path: Path) -> tuple[int, str] | None:
@@ -239,19 +241,22 @@ class AuditLog:
         return VerifyResult(True, count)
 
     def archive(self, archive_dir: Path | None = None) -> Path | None:
-        """Move the current log (and its chain head) aside so a fresh chain can start.
+        """Move the log and its chain head aside so a fresh chain can start.
 
-        Used by `apctl seed --force`. Nothing is deleted.
+        Used by `apctl seed --force`. Nothing is deleted. A chain head whose log is
+        gone is archived too, because it is the evidence that a log existed.
+        Returns the archived log, or None if there was no log.
         """
-        if not self.path.exists():
-            if self.lock_path.exists():
-                self.lock_path.unlink()
+        if not (self.path.exists() or self.lock_path.exists()):
             return None
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         target_dir = archive_dir or self.path.parent / "audit-archive"
         target_dir.mkdir(parents=True, exist_ok=True)
         target = target_dir / f"{self.path.stem}-{stamp}{self.path.suffix}"
-        shutil.move(str(self.path), target)
+        archived = None
+        if self.path.exists():
+            shutil.move(str(self.path), target)
+            archived = target
         if self.lock_path.exists():
             shutil.move(str(self.lock_path), target.with_name(target.name + ".lock"))
-        return target
+        return archived

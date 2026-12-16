@@ -125,6 +125,16 @@ def test_archive_moves_the_log_aside(audit):
     assert fresh["seq"] == 1 and audit.verify().ok
 
 
+def test_archive_keeps_a_chain_head_whose_log_is_gone(audit):
+    audit.append("tool_call", actor="a")
+    audit.path.unlink()
+    assert "truncated" in (audit.verify().reason or "")  # the chain head is the evidence
+    assert audit.archive() is None
+    assert not audit.lock_path.exists()
+    [kept] = audit.lock_path.parent.joinpath("audit-archive").glob("*.lock")
+    assert kept.stat().st_size > 0
+
+
 WRITER = """
 import sys
 from governed_erp_mcp.audit import AuditLog
