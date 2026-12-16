@@ -14,7 +14,9 @@ server over stdio and nothing else:
   * max_budget_usd and max_turns from the registry
   * output_format with the JSON schema for the final answer
 
-Each run's tool calls, turns, cost and answer are saved to data/runs/.
+Each run's tool calls, turns, cost and answer are saved to data/runs/. A run that
+fails (turn limit, budget, API or sign-in error) is saved too, with the error, and
+the rest of the batch still runs.
 Needs a Claude API key in the environment or a Claude Code login. Tests do not call the model.
 """
 
@@ -33,7 +35,9 @@ from typing import Any, AsyncIterator, Callable
 from claude_agent_sdk import (
     AssistantMessage,
     ClaudeAgentOptions,
+    ClaudeSDKError,
     HookMatcher,
+    ResultError,
     ResultMessage,
     ToolResultBlock,
     ToolUseBlock,
@@ -144,6 +148,13 @@ async def collect_run(messages: AsyncIterator[Any], record: dict[str, Any]) -> d
     return record
 
 
+def describe_error(exc: ClaudeSDKError) -> dict[str, Any]:
+    error: dict[str, Any] = {"type": type(exc).__name__, "message": mask(str(exc))}
+    if isinstance(exc, ResultError):
+        error.update(subtype=exc.subtype, terminal_reason=exc.terminal_reason)
+    return error
+
+
 async def run_intake(
     invoice_path: Path,
     *,
@@ -163,7 +174,12 @@ async def run_intake(
         "tool_calls": [],
     }
     started = time.monotonic()
-    await collect_run(query_fn(prompt=wrap_invoice(text, source=invoice_path.name), options=options), record)
+    try:
+        await collect_run(query_fn(prompt=wrap_invoice(text, source=invoice_path.name), options=options), record)
+    except ClaudeSDKError as exc:
+        # The CLI reports a failed run as an error result, then exits non-zero and the
+        # SDK raises. Keep what was collected so the run is still saved.
+        record["error"] = describe_error(exc)
     record["wall_s"] = round(time.monotonic() - started, 2)
 
     settings.runs_dir.mkdir(parents=True, exist_ok=True)
@@ -184,11 +200,20 @@ def main(argv: list[str] | None = None) -> None:
     settings = Settings.from_env(data_dir=args.data_dir.resolve() if args.data_dir else None)
     registry = load_registry(settings.registry_path)
     backend = args.backend or settings.backend
+    failed = 0
     for path in args.invoices:
         record = asyncio.run(run_intake(path, settings=settings, registry=registry, backend=backend))
+        error = record.get("error")
+        status = "FAILED" if error or record.get("is_error") else "ok"
         cost = record.get("cost_usd")
-        print(f"{path.name}: turns={record.get('turns')} cost=${cost or 0:.4f} saved={record['saved_to']}")
-        print(json.dumps(record.get("answer") or record.get("result_text"), indent=2))
+        print(f"{path.name}: {status} turns={record.get('turns')} cost=${cost or 0:.4f} saved={record['saved_to']}")
+        if status == "FAILED":
+            failed += 1
+            print(f"  {error['message'] if error else record.get('result_text')}")
+        else:
+            print(json.dumps(record.get("answer") or record.get("result_text"), indent=2))
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

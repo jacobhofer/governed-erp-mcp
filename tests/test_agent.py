@@ -4,10 +4,20 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import pytest
-from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock, ToolResultBlock, ToolUseBlock, UserMessage
+from claude_agent_sdk import (
+    AssistantMessage,
+    ResultError,
+    ResultMessage,
+    TextBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+    UserMessage,
+)
 
+import agent.run_intake as runner
 from agent.run_intake import build_options, make_registry_guard, mcp_tool_names, run_intake
 from governed_erp_mcp.intake import INTAKE_OUTPUT_SCHEMA, wrap_invoice
 
@@ -109,3 +119,57 @@ async def test_run_is_saved_with_calls_turns_and_cost(settings, registry, tmp_pa
     assert saved["permission_denials"] == [{"tool_name": "Bash"}]
     assert "2209987731" not in open(record["saved_to"], encoding="utf-8").read()
     assert record["saved_to"].startswith(str(settings.runs_dir))
+
+
+async def test_failed_run_is_still_saved(settings, registry, tmp_path):
+    # The CLI reports a failed run as an error result, exits non-zero, and the SDK raises.
+    invoice = tmp_path / "inv.txt"
+    invoice.write_text("INVOICE QOS-24117\n", encoding="utf-8")
+    payload = {"type": "result", "subtype": "error_max_turns", "is_error": True,
+               "errors": ["Reached maximum number of turns (20)"], "terminal_reason": "max_turns"}
+
+    async def fake_query(*, prompt, options):
+        yield AssistantMessage(
+            content=[ToolUseBlock(id="t1", name="mcp__erp__find_vendor", input={"query": "Quillfeather"})],
+            model="m",
+        )
+        yield UserMessage(content=[ToolResultBlock(tool_use_id="t1", content="{}", is_error=False)])
+        yield ResultMessage(subtype="error_max_turns", duration_ms=10, duration_api_ms=5, is_error=True,
+                            num_turns=20, session_id="s1", total_cost_usd=0.21)
+        raise ResultError("Claude Code returned an error result: Reached maximum number of turns (20)",
+                          data=payload, exit_code=1)
+
+    record = await run_intake(invoice, settings=settings, registry=registry, query_fn=fake_query)
+    saved = json.loads(Path(record["saved_to"]).read_text(encoding="utf-8"))
+    assert saved["error"]["type"] == "ResultError"
+    assert saved["error"]["subtype"] == "error_max_turns" and saved["error"]["terminal_reason"] == "max_turns"
+    assert saved["is_error"] is True and saved["turns"] == 20 and saved["cost_usd"] == 0.21
+    assert [c["name"] for c in saved["tool_calls"]] == ["mcp__erp__find_vendor"]
+
+
+def test_batch_keeps_going_after_a_failed_run(monkeypatch, tmp_path, capsys):
+    seen = []
+
+    async def fake_run(path, *, settings, registry, backend):
+        seen.append(path.name)
+        record = {"turns": 1, "cost_usd": 0.01, "saved_to": str(tmp_path / f"{path.stem}.json")}
+        if path.name == "a.txt":
+            record["error"] = {"type": "ResultError", "message": "Failed to authenticate"}
+        else:
+            record["answer"] = {"decision": "reject"}
+        return record
+
+    monkeypatch.setattr(runner, "run_intake", fake_run)
+    invoices = []
+    for name in ("a.txt", "b.txt"):
+        path = tmp_path / name
+        path.write_text("INVOICE\n", encoding="utf-8")
+        invoices.append(str(path))
+
+    with pytest.raises(SystemExit) as stopped:
+        runner.main([*invoices, "--data-dir", str(tmp_path / "data")])
+    assert stopped.value.code == 1
+    assert seen == ["a.txt", "b.txt"]
+    out = capsys.readouterr().out
+    assert "a.txt: FAILED" in out and "Failed to authenticate" in out
+    assert "b.txt: ok" in out and '"reject"' in out
