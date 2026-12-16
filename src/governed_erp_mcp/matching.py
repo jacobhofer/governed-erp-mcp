@@ -23,6 +23,7 @@ from governed_erp_mcp.normalize import (
     description_similarity,
     normalize_invoice_number,
     normalize_item_id,
+    same_vendor_name,
     vendor_name_matches,
 )
 from governed_erp_mcp.sealing import BankComparer, compare_printed_bank
@@ -45,6 +46,8 @@ FLAG_SEVERITY: dict[str, Severity] = {
     "BANK_DETAILS_CHANGED": "review",
     "EXTRACTION_MISMATCH": "review",
     "NO_SOURCE_DOCUMENT": "review",
+    "VENDOR_NAME_DIFFERS": "review",
+    "SPLIT_BILLING": "review",
 }
 BLOCK_FLAGS = frozenset(code for code, sev in FLAG_SEVERITY.items() if sev == "block")
 REVIEW_FLAGS = frozenset(code for code, sev in FLAG_SEVERITY.items() if sev == "review")
@@ -199,8 +202,12 @@ def evaluate(
     source_text: str | None = None,
     source_problem: str | None = None,
     compare_bank: BankComparer = compare_printed_bank,
+    other_po_billing: list[tuple[str, float]] | None = None,
 ) -> MatchResult:
     """The pure part of the match. Everything it needs is passed in.
+
+    other_po_billing is the other bills and earlier drafts on the same PO, as
+    (reference, amount): together with this invoice they decide SPLIT_BILLING.
 
     source_text is the stored document the invoice was extracted from. When it's
     given, the extraction is checked against it; when it isn't, source_problem
@@ -253,6 +260,13 @@ def evaluate(
     else:
         if vendor.on_hold:
             flags.add("VENDOR_ON_HOLD", f"Vendor {vendor.vendor_id} {vendor.name} is {vendor.status}.")
+        if not same_vendor_name(invoice.vendor_name, vendor.name):
+            flags.add(
+                "VENDOR_NAME_DIFFERS",
+                f"The invoice is from '{invoice.vendor_name}', which is close to but not the same as vendor "
+                f"{vendor.vendor_id} '{vendor.name}'. A look-alike name is a common sign of a fake invoice, so "
+                "check it really came from this vendor.",
+            )
 
         if vendor.bank is not None:
             pays_to = (
@@ -363,6 +377,20 @@ def evaluate(
                         n,
                     )
 
+    amount = max(printed_total, computed)
+    requires_controller = amount > threshold
+    if not requires_controller and other_po_billing:
+        # Bills on one PO count together, so splitting an order into small bills can't dodge the controller.
+        billed = amount + sum((D(prior) for _, prior in other_po_billing), Decimal(0))
+        if billed > threshold:
+            requires_controller = True
+            flags.add(
+                "SPLIT_BILLING",
+                f"With {', '.join(ref for ref, _ in other_po_billing)} on {invoice.po_number}, billing on that PO "
+                f"comes to {billed:,.2f}, over the {threshold:,.0f} controller threshold, so the controller approves "
+                "this bill even though it is under the threshold on its own.",
+            )
+
     ordered = flags.sorted()
     codes = list(dict.fromkeys(f.code for f in ordered))
     if any(code in BLOCK_FLAGS for code in codes):
@@ -375,8 +403,6 @@ def evaluate(
         status = "clean"
         allowed = ["approve", "review", "reject"]
 
-    amount = max(printed_total, computed)
-    requires_controller = amount > threshold
     return MatchResult(
         status=status,
         flags=ordered,
@@ -424,6 +450,7 @@ class _Queue(Protocol):
     def pending_duplicates(
         self, vendor_id: str, invoice_number: str, *, before_seq: int | None = None
     ) -> list[Any]: ...
+    def pending_for_po(self, po_number: str, *, before_seq: int | None = None) -> list[Any]: ...
 
 
 def resolve_vendor(invoice: Invoice, erp: _ERP) -> tuple[Vendor | None, str | None]:
@@ -494,7 +521,33 @@ def three_way_match(
         source_text=source_text,
         source_problem=source_problem,
         compare_bank=compare_bank,
+        other_po_billing=_other_po_billing(invoice, vendor, po, erp, queue, pending_before_seq),
     )
+
+
+def _other_po_billing(
+    invoice: Invoice,
+    vendor: Vendor | None,
+    po: PurchaseOrder | None,
+    erp: _ERP,
+    queue: _Queue,
+    before_seq: int | None,
+) -> list[tuple[str, float]]:
+    """Other live bills and earlier pending drafts on this invoice's PO. Copies of this invoice don't count."""
+    if vendor is None or po is None or po.vendor_id.upper() != vendor.vendor_id.upper():
+        return []
+    this_invoice = normalize_invoice_number(invoice.invoice_number)
+    billing = [
+        (f"bill {bill.ref_nbr}", bill.amount)
+        for bill in erp.find_bills(po_number=po.po_number)
+        if bill.status not in VOID_BILL_STATUSES and normalize_invoice_number(bill.vendor_ref) != this_invoice
+    ]
+    billing += [
+        (f"draft {record.approval_id}", record.amount)
+        for record in queue.pending_for_po(po.po_number, before_seq=before_seq)
+        if record.invoice_number_norm != this_invoice
+    ]
+    return billing
 
 
 def match_config_from_registry(registry: Any) -> MatchConfig:

@@ -62,8 +62,10 @@ def test_severities_are_what_the_spec_says():
         "BANK_DETAILS_CHANGED",
         "EXTRACTION_MISMATCH",
         "NO_SOURCE_DOCUMENT",
+        "VENDOR_NAME_DIFFERS",
+        "SPLIT_BILLING",
     } == REVIEW_FLAGS
-    assert len(FLAG_SEVERITY) == 14
+    assert len(FLAG_SEVERITY) == 16
 
 
 def test_clean_invoice(erp, approvals, match_config, clean_invoice):
@@ -345,3 +347,21 @@ def test_flags_are_deterministic(erp, approvals, match_config, clean_invoice):
     second = run(inv, erp, approvals, match_config).model_dump()
     assert first == second
     assert first["flag_codes"] == ["PO_VENDOR_MISMATCH", "TOTAL_MISMATCH"]
+
+
+def test_a_look_alike_vendor_name_needs_a_person(erp, approvals, match_config):
+    look_alike = make_invoice(vendor_name="Quilfeather Office Supply Co.")  # one letter off
+    result = run(look_alike, erp, approvals, match_config)
+    assert result.flag_codes == ["VENDOR_NAME_DIFFERS"] and result.vendor_id == "V1001"
+    assert "vendor V1001 'Quillfeather Office Supply'" in result.flags[0].message
+    # Without a vendor ID, the name lookup finds the same vendor, and the same flag.
+    assert run(look_alike.model_copy(update={"vendor_id": None}), erp, approvals, match_config).flag_codes == [
+        "VENDOR_NAME_DIFFERS"
+    ]
+
+
+@pytest.mark.parametrize(
+    "name", ["QUILLFEATHER OFFICE SUPPLY CO.", "Quillfeather Office Supply", "Quillfeather Office Supplies Co"]
+)
+def test_ordinary_name_variants_are_the_same_vendor(erp, approvals, match_config, name):
+    assert run(make_invoice(vendor_name=name), erp, approvals, match_config).flag_codes == []

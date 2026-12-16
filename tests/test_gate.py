@@ -163,12 +163,13 @@ def test_live_recheck_catches_a_vendor_put_on_hold_after_drafting(gate, services
 def test_live_recheck_uses_current_receipts(gate, services, erp):
     """Another bill against the same PO lines between draft and approval trips QTY_EXCEEDS_RECEIPT."""
     first = draft(services, make_invoice(invoice_number="QOS-1"))
-    second = draft(services, make_invoice(invoice_number="QOS-2"))
+    # Queued while the first is pending, the two add up past the controller threshold.
+    second = draft(services, make_invoice(invoice_number="QOS-2"), recommendation="review")
     gate.approve(first, actor=CLERK)
     with pytest.raises(GateRefusal) as info:
         gate.approve(second, actor=CLERK)
     assert info.value.reason == "override_required"
-    assert "QTY_EXCEEDS_RECEIPT" in live_flags(info.value)
+    assert {"QTY_EXCEEDS_RECEIPT", "SPLIT_BILLING"} <= set(live_flags(info.value))
 
 
 def test_original_can_be_approved_after_a_later_copy_is_queued(gate, services):
@@ -317,3 +318,48 @@ def test_a_changed_key_sends_the_bank_details_to_a_person(gate, services, settin
     assert live_flags(info.value) == ["BANK_DETAILS_CHANGED"]
     assert info.value.match is not None
     assert "can't be compared" in info.value.match.flags[0].message
+
+
+# ---- split billing ------------------------------------------------------------------------------
+
+
+def half_the_chairs(number: str):
+    """12 of the 24 chairs on PO000108: 3,468.00, under the threshold on its own."""
+    return make_invoice(
+        invoice_number=number,
+        po_number="PO000108",
+        lines=[
+            {
+                "line_number": 1,
+                "item_id": "CHAIR-ERG-MESH",
+                "description": "Ergonomic mesh task chair",
+                "quantity": 12,
+                "unit_price": 289.00,
+            }
+        ],
+        total=3468.00,
+    )
+
+
+def test_an_order_split_under_the_threshold_still_goes_to_the_controller(gate, services):
+    first = draft(services, half_the_chairs("QOS-24190A"))
+    second = draft(services, half_the_chairs("QOS-24190B"), recommendation="review")
+    assert not services.approvals.get(first).requires_controller
+    record = services.approvals.get(second)
+    assert record.requires_controller and record.draft_match["flag_codes"] == ["SPLIT_BILLING"]
+    reason = "Two deliveries of 12 chairs, confirmed with the buyer"
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(second, actor=CLERK, override=reason)
+    assert info.value.reason == "controller_required"
+    assert gate.approve(second, actor=CONTROLLER, role="controller", override=reason).record.status == "approved"
+    # With the second bill in the ERP, the first one counts it too.
+    with pytest.raises(GateRefusal) as info:
+        gate.approve(first, actor=CLERK)
+    assert live_flags(info.value) == ["SPLIT_BILLING"]
+
+
+def test_a_rejected_draft_no_longer_counts_toward_the_po(gate, services):
+    first = draft(services, half_the_chairs("QOS-24190A"))
+    second = draft(services, half_the_chairs("QOS-24190B"), recommendation="review")
+    gate.reject(first, actor=CLERK, reason="Sent twice by mistake, voided by the vendor")
+    assert "SPLIT_BILLING" not in gate.live_match(services.approvals.get(second)).flag_codes

@@ -130,7 +130,7 @@ The server also gets `--workflow ap_intake`, which drops `get_approval_status` b
 
 - Block flags mean the draft can only be rejected.
 - Review flags need `--override` with a reason of at least 10 characters. The reason goes in the audit log.
-- Bills over $5,000 need `--role controller`.
+- Bills over $5,000 need `--role controller`, and so does a bill that takes its PO's billing over $5,000, so an order split into smaller invoices still reaches the controller.
 - Whoever drafted it can't approve it.
 - When it re-checks for duplicates, only an earlier draft or a posted bill counts, so the original can still be approved after a later copy of the same invoice is queued.
 - Bank numbers printed on the invoice are compared with the vendor record by keyed hash, since the queue only keeps their last 4 digits.
@@ -168,6 +168,8 @@ Rejecting needs `--reason`, also at least 10 characters.
 | `BANK_DETAILS_CHANGED` | review | The invoice prints bank details that differ from the vendor record, or can't be checked |
 | `EXTRACTION_MISMATCH` | review | The extraction says something the stored invoice text doesn't print, or leaves out bank numbers it does print |
 | `NO_SOURCE_DOCUMENT` | review | No `document_id` was passed, or the stored document is missing or was changed after it was stored |
+| `VENDOR_NAME_DIFFERS` | review | The vendor name is close to the vendor record's but not the same, like one letter off. Case, punctuation, plurals and words like Inc or Co don't count |
+| `SPLIT_BILLING` | review | The bill is under $5,000, but with the PO's other live bills and earlier drafts it takes the PO past $5,000, so the controller approves it |
 
 Invoice lines pair with PO lines by line number, then item ID, then description similarity. Invoice numbers compare ignoring case and spaces, so `tjs - 88412` and `TJS-88412` are the same invoice. A resent invoice that was already billed trips both `DUPLICATE_INVOICE` and `QTY_EXCEEDS_RECEIPT`.
 

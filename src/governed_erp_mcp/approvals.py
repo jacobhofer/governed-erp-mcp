@@ -294,6 +294,16 @@ class ApprovalStore:
         with connect(self.db_path) as conn:
             return [_record(row) for row in conn.execute(sql + " ORDER BY seq", params).fetchall()]
 
+    def pending_for_po(self, po_number: str, *, before_seq: int | None = None) -> list[ApprovalRecord]:
+        """Pending drafts against a PO. With before_seq, only drafts queued earlier count."""
+        sql = "SELECT * FROM approval WHERE status = 'pending' AND UPPER(po_number) = UPPER(?)"
+        params: list[object] = [po_number.strip()]
+        if before_seq is not None:
+            sql += " AND seq < ?"
+            params.append(before_seq)
+        with connect(self.db_path) as conn:
+            return [_record(row) for row in conn.execute(sql + " ORDER BY seq", params).fetchall()]
+
     def decide(
         self,
         approval_id: str,

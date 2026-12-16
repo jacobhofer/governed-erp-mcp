@@ -35,6 +35,28 @@ def name_similarity(a: str, b: str) -> float:
     return max(overlap, ratio if ratio >= 0.9 else 0.0)
 
 
+def _name_key(name: str) -> set[str]:
+    """Significant name words with plurals folded, so 'Supplies' and 'Supply' are the same word."""
+    key = set()
+    for token in name_tokens(name):
+        if len(token) > 4 and token.endswith("ies"):
+            token = token[:-3] + "y"
+        elif len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+            token = token[:-1]
+        key.add(token)
+    return key
+
+
+def same_vendor_name(invoice_name: str, record_name: str) -> bool:
+    """The same name apart from case, punctuation, plurals and words like Inc or Co.
+
+    'QUILLFEATHER OFFICE SUPPLY CO.' is the same as 'Quillfeather Office Supply'.
+    'Quilfeather Office Supply' is not: one letter off is how look-alike invoices work.
+    """
+    key = _name_key(invoice_name)
+    return bool(key) and key == _name_key(record_name)
+
+
 def vendor_name_matches(invoice_name: str, record_name: str) -> bool:
     """Stricter than name_similarity: is this invoice plausibly from this vendor record?
 

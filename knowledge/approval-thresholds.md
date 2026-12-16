@@ -15,9 +15,13 @@ rules:
 
 Every bill needs a person to approve it before it is posted. An AP clerk can approve bills up to $5,000. Bills over $5,000 need the controller. The amount is the larger of the invoice total and the sum of its lines.
 
+## Split billing
+
+Bills on one PO count together. A bill that takes the PO's billing over $5,000 needs the controller, even if the bill itself is under $5,000. Splitting one order into several smaller invoices is a known way to get around an approval limit, so the controller looks at the whole PO and writes down why the split is fine, for example because the goods arrived in separate deliveries.
+
 ## Overrides
 
-A bill with a review exception can be approved only with a written override reason. Review exceptions are a price variance, quantity over receipt, a total mismatch, a missing or unknown PO, a line that is not on the PO, and changed bank details. The reason is kept in the audit log with the approver's name.
+A bill with a review exception can be approved only with a written override reason. Review exceptions are a price variance, quantity over receipt, a total mismatch, a missing or unknown PO, a line that is not on the PO, changed bank details, an extraction that doesn't match the invoice document, a vendor name that is close to but not the same as the vendor record, and split billing on a PO. The reason is kept in the audit log with the approver's name.
 
 ## Exceptions that cannot be overridden
 

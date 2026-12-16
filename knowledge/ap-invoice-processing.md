@@ -31,6 +31,10 @@ Bill only what has been received and not already billed. If an invoice bills mor
 
 The invoice total must equal the sum of its lines, and each line amount must equal quantity times unit price. A total that does not add up is flagged as a total mismatch, even when the difference looks like freight or tax, until someone confirms what it is.
 
+## Vendor names
+
+The vendor name on an invoice has to match the vendor record. Differences in case, punctuation, plurals or words like "Inc." or "Co." don't matter. A name that is close but not the same, such as one letter off, needs a person to confirm the invoice really came from that vendor before it is approved. Look-alike names are a common sign of a fake invoice.
+
 ## Invoices without a PO
 
 An invoice with no PO number, or with a PO number that is not in the ERP, cannot be matched. It is routed to a person, who finds the right PO or gets the buyer to raise one.
