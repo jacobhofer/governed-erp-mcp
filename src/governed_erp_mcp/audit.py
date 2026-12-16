@@ -213,9 +213,7 @@ class AuditLog:
                     if entry.get("hash") != entry_hash(entry):
                         return VerifyResult(False, count, seq, lineno, "hash mismatch: the entry was modified")
                     if entry.get("prev_hash") != prev_hash:
-                        return VerifyResult(
-                            False, count, seq, lineno, "prev_hash does not match the entry before it"
-                        )
+                        return VerifyResult(False, count, seq, lineno, "prev_hash does not match the entry before it")
                     if seq != expected_seq:
                         return VerifyResult(
                             False, count, seq, lineno, f"sequence gap: expected seq {expected_seq}, found {seq}"

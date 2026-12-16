@@ -268,8 +268,7 @@ def evaluate(
                 flags.add(
                     "BANK_DETAILS_CHANGED",
                     f"The invoice prints bank details ({printed}) and this backend cannot read the vendor's bank "
-                    "record, so they cannot be verified. Payment goes to the account on the vendor record."
-                    + callback,
+                    "record, so they cannot be verified. Payment goes to the account on the vendor record." + callback,
                 )
             elif vendor.bank is None:
                 flags.add(
@@ -285,8 +284,7 @@ def evaluate(
                     "BANK_DETAILS_CHANGED",
                     f"Bank details on the invoice ({printed}) differ from vendor record {vendor.vendor_id} "
                     f"(routing {mask_number(vendor.bank.routing_number)}, account "
-                    f"{mask_number(vendor.bank.account_number)}). Payment still goes to the vendor record."
-                    + callback,
+                    f"{mask_number(vendor.bank.account_number)}). Payment still goes to the vendor record." + callback,
                 )
 
         if posted_duplicates:
@@ -404,12 +402,20 @@ class _ERP(Protocol):
     def find_vendors(self, query: str, limit: int = 10) -> list[tuple[float, Vendor]]: ...
     def get_vendor(self, vendor_id: str) -> Vendor | None: ...
     def get_purchase_order(self, po_number: str) -> PurchaseOrder | None: ...
-    def find_bills(self, *, vendor_id: str | None = None, vendor_ref: str | None = None,
-                   po_number: str | None = None, limit: int = 50) -> list[Any]: ...
+    def find_bills(
+        self,
+        *,
+        vendor_id: str | None = None,
+        vendor_ref: str | None = None,
+        po_number: str | None = None,
+        limit: int = 50,
+    ) -> list[Any]: ...
 
 
 class _Queue(Protocol):
-    def pending_duplicates(self, vendor_id: str, invoice_number: str, *, before_seq: int | None = None) -> list[Any]: ...
+    def pending_duplicates(
+        self, vendor_id: str, invoice_number: str, *, before_seq: int | None = None
+    ) -> list[Any]: ...
 
 
 def resolve_vendor(invoice: Invoice, erp: _ERP) -> tuple[Vendor | None, str | None]:
@@ -423,7 +429,9 @@ def resolve_vendor(invoice: Invoice, erp: _ERP) -> tuple[Vendor | None, str | No
                 f"The invoice is from '{invoice.vendor_name}' but vendor {vendor.vendor_id} is '{vendor.name}'."
             )
         return vendor, None
-    candidates = [v for _, v in erp.find_vendors(invoice.vendor_name) if vendor_name_matches(invoice.vendor_name, v.name)]
+    candidates = [
+        v for _, v in erp.find_vendors(invoice.vendor_name) if vendor_name_matches(invoice.vendor_name, v.name)
+    ]
     if len(candidates) == 1:
         return candidates[0], None
     if not candidates:

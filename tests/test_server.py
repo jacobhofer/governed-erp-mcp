@@ -15,8 +15,13 @@ from tests.helpers import make_invoice
 pytestmark = pytest.mark.anyio
 
 ALL_TOOLS = {
-    "find_vendor", "get_purchase_order", "find_bills", "three_way_match",
-    "search_policy", "get_approval_status", "draft_bill",
+    "find_vendor",
+    "get_purchase_order",
+    "find_bills",
+    "three_way_match",
+    "search_policy",
+    "get_approval_status",
+    "draft_bill",
 }
 
 
@@ -178,7 +183,12 @@ def test_cli_exits_without_a_role(tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GEM_")}
     env["GEM_DATA_DIR"] = str(tmp_path)
     proc = subprocess.run(
-        [sys.executable, "-m", "governed_erp_mcp"], env=env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL
+        [sys.executable, "-m", "governed_erp_mcp"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        stdin=subprocess.DEVNULL,
     )
     assert proc.returncode == 2
     assert "No role" in proc.stderr

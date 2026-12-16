@@ -186,7 +186,9 @@ class AcumaticaERP:
         if tokens:
             # OData only offers substring search, so fetch on the most distinctive word and rank here.
             needle = odata_str(tokens[0])
-            for record in self._list("Vendor", where=f"substringof({needle}, VendorName)", expand="MainContact", top=25):
+            for record in self._list(
+                "Vendor", where=f"substringof({needle}, VendorName)", expand="MainContact", top=25
+            ):
                 vendor = self._vendor(record)
                 found.setdefault(vendor.vendor_id, vendor)
         ranked = rank_by_name(query, found.values(), name_of=lambda v: v.name, id_of=lambda v: v.vendor_id)

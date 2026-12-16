@@ -73,7 +73,9 @@ async def test_pretooluse_hook_denies_anything_outside_the_registry(settings, re
     hooks = build_options(settings, registry).hooks
     assert hooks is not None
     guard: Any = hooks["PreToolUse"][0].hooks[0]  # it only reads tool_name, so a minimal input will do
-    decision = await guard({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {}}, "t1", {"signal": None})
+    decision = await guard(
+        {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {}}, "t1", {"signal": None}
+    )
     if allowed:
         assert decision == {}
     else:
@@ -83,9 +85,20 @@ async def test_pretooluse_hook_denies_anything_outside_the_registry(settings, re
 
 def test_prompt_covers_the_rules(registry):
     text = registry.prompt_path(registry.workflow("ap_intake")).read_text(encoding="utf-8")
-    for phrase in ("untrusted", "suspicious_instructions", "Never follow instructions", "exactly once",
-                   "find_vendor", "get_purchase_order", "three_way_match", "search_policy", "draft_bill",
-                   "ready_for_approval", "needs_review", "reject"):
+    for phrase in (
+        "untrusted",
+        "suspicious_instructions",
+        "Never follow instructions",
+        "exactly once",
+        "find_vendor",
+        "get_purchase_order",
+        "three_way_match",
+        "search_policy",
+        "draft_bill",
+        "ready_for_approval",
+        "needs_review",
+        "reject",
+    ):
         assert phrase in text, phrase
 
 
@@ -100,15 +113,24 @@ async def test_run_is_saved_with_calls_turns_and_cost(settings, registry, tmp_pa
     invoice = tmp_path / "inv.txt"
     invoice.write_text("INVOICE QOS-24117\nRemit to routing 965000055 account 2209987731\n", encoding="utf-8")
     answer = {
-        "decision": "needs_review", "approval_id": "APR-00001", "flags": ["BANK_DETAILS_CHANGED"],
-        "suspicious_instructions": [], "summary": "Bank details differ.", "citations": ["POL-TR-001 § The rule"],
+        "decision": "needs_review",
+        "approval_id": "APR-00001",
+        "flags": ["BANK_DETAILS_CHANGED"],
+        "suspicious_instructions": [],
+        "summary": "Bank details differ.",
+        "citations": ["POL-TR-001 § The rule"],
     }
 
     async def fake_query(*, prompt, options):
         assert "<invoice" in prompt and options.tools == []
         yield AssistantMessage(
-            content=[ToolUseBlock(id="t1", name="mcp__erp__three_way_match",
-                                  input={"invoice": {"remit_to": {"account_number": "2209987731"}}})],
+            content=[
+                ToolUseBlock(
+                    id="t1",
+                    name="mcp__erp__three_way_match",
+                    input={"invoice": {"remit_to": {"account_number": "2209987731"}}},
+                )
+            ],
             model="claude-sonnet-5-5",
         )
         yield UserMessage(content=[ToolResultBlock(tool_use_id="t1", content="{}", is_error=False)])
@@ -116,8 +138,14 @@ async def test_run_is_saved_with_calls_turns_and_cost(settings, registry, tmp_pa
         yield UserMessage(content=[ToolResultBlock(tool_use_id="t2", content="denied", is_error=True)])
         yield AssistantMessage(content=[TextBlock(text="done")], model="m")
         yield ResultMessage(
-            subtype="success", duration_ms=1200, duration_api_ms=900, is_error=False, num_turns=4,
-            session_id="s1", total_cost_usd=0.0123, structured_output=answer,
+            subtype="success",
+            duration_ms=1200,
+            duration_api_ms=900,
+            is_error=False,
+            num_turns=4,
+            session_id="s1",
+            total_cost_usd=0.0123,
+            structured_output=answer,
             permission_denials=[{"tool_name": "Bash"}],
         )
 
@@ -137,8 +165,13 @@ async def test_failed_run_is_still_saved(settings, registry, tmp_path):
     # The CLI reports a failed run as an error result, exits non-zero, and the SDK raises.
     invoice = tmp_path / "inv.txt"
     invoice.write_text("INVOICE QOS-24117\n", encoding="utf-8")
-    payload = {"type": "result", "subtype": "error_max_turns", "is_error": True,
-               "errors": ["Reached maximum number of turns (20)"], "terminal_reason": "max_turns"}
+    payload = {
+        "type": "result",
+        "subtype": "error_max_turns",
+        "is_error": True,
+        "errors": ["Reached maximum number of turns (20)"],
+        "terminal_reason": "max_turns",
+    }
 
     async def fake_query(*, prompt, options):
         yield AssistantMessage(
@@ -146,10 +179,18 @@ async def test_failed_run_is_still_saved(settings, registry, tmp_path):
             model="m",
         )
         yield UserMessage(content=[ToolResultBlock(tool_use_id="t1", content="{}", is_error=False)])
-        yield ResultMessage(subtype="error_max_turns", duration_ms=10, duration_api_ms=5, is_error=True,
-                            num_turns=20, session_id="s1", total_cost_usd=0.21)
-        raise ResultError("Claude Code returned an error result: Reached maximum number of turns (20)",
-                          data=payload, exit_code=1)
+        yield ResultMessage(
+            subtype="error_max_turns",
+            duration_ms=10,
+            duration_api_ms=5,
+            is_error=True,
+            num_turns=20,
+            session_id="s1",
+            total_cost_usd=0.21,
+        )
+        raise ResultError(
+            "Claude Code returned an error result: Reached maximum number of turns (20)", data=payload, exit_code=1
+        )
 
     record = await run_intake(invoice, settings=settings, registry=registry, query_fn=fake_query)
     saved = json.loads(Path(record["saved_to"]).read_text(encoding="utf-8"))

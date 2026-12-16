@@ -43,8 +43,13 @@ def test_role_tool_sets(registry):
     ap = {t.name for t in registry.tools_for_role("ap_agent")}
     support = {t.name for t in registry.tools_for_role("support_agent")}
     assert ap == {
-        "find_vendor", "get_purchase_order", "find_bills", "three_way_match",
-        "search_policy", "get_approval_status", "draft_bill",
+        "find_vendor",
+        "get_purchase_order",
+        "find_bills",
+        "three_way_match",
+        "search_policy",
+        "get_approval_status",
+        "draft_bill",
     }
     assert support == {"find_vendor", "get_purchase_order", "search_policy"}
 
@@ -64,8 +69,11 @@ def test_write_tool_without_human_approval_is_refused(raw):
 def test_new_write_tool_without_approval_is_refused(raw):
     bad = copy.deepcopy(raw)
     bad["tools"]["post_bill"] = {
-        "description": "Post a bill", "owner": "ap-operations", "access": "write",
-        "roles": ["ap_agent"], "approval": "none",
+        "description": "Post a bill",
+        "owner": "ap-operations",
+        "access": "write",
+        "roles": ["ap_agent"],
+        "approval": "none",
     }
     with pytest.raises(RegistryError, match="post_bill: write tools must require human approval"):
         parse_registry(bad, REGISTRY)

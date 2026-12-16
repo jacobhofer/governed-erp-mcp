@@ -97,19 +97,31 @@ class ApprovalGate:
         record = self.approvals.get(approval_id)
         if record is None:
             raise self._refuse(
-                f"{approval_id} was not found.", reason="not_found", action=action,
-                approval_id=approval_id, actor=actor, role=role,
+                f"{approval_id} was not found.",
+                reason="not_found",
+                action=action,
+                approval_id=approval_id,
+                actor=actor,
+                role=role,
             )
         if record.status != "pending":
             raise self._refuse(
-                f"{record.approval_id} is already {record.status}.", reason="not_pending", action=action,
-                approval_id=record.approval_id, actor=actor, role=role,
+                f"{record.approval_id} is already {record.status}.",
+                reason="not_pending",
+                action=action,
+                approval_id=record.approval_id,
+                actor=actor,
+                role=role,
             )
         if role not in self.registry.approvers:
             known = ", ".join(sorted(self.registry.approvers))
             raise self._refuse(
-                f"{role!r} is not an approver role. Approver roles: {known}.", reason="unknown_approver_role",
-                action=action, approval_id=record.approval_id, actor=actor, role=role,
+                f"{role!r} is not an approver role. Approver roles: {known}.",
+                reason="unknown_approver_role",
+                action=action,
+                approval_id=record.approval_id,
+                actor=actor,
+                role=role,
             )
         return record
 
@@ -161,22 +173,35 @@ class ApprovalGate:
 
         if actor.strip().lower() == record.created_by.strip().lower():
             raise self._refuse(
-                f"{actor} drafted {approval_id} and cannot also approve it.", reason="separation_of_duties",
-                action=action, approval_id=approval_id, actor=actor, role=role,
+                f"{actor} drafted {approval_id} and cannot also approve it.",
+                reason="separation_of_duties",
+                action=action,
+                approval_id=approval_id,
+                actor=actor,
+                role=role,
             )
 
         match = self.live_match(record)
         if match.block_flags:
             raise self._refuse(
                 f"{approval_id} has block flags {match.block_flags} on live data. It can only be rejected.",
-                reason="block_flags", action=action, approval_id=approval_id, actor=actor, role=role, match=match,
+                reason="block_flags",
+                action=action,
+                approval_id=approval_id,
+                actor=actor,
+                role=role,
+                match=match,
             )
         override = (override or "").strip() or None
         if match.review_flags and (override is None or len(override) < MIN_REASON_LENGTH):
             raise self._refuse(
                 f"{approval_id} has review flags {match.review_flags}. Approving needs --override with a reason "
                 f"of at least {MIN_REASON_LENGTH} characters.",
-                reason="override_required", action=action, approval_id=approval_id, actor=actor, role=role,
+                reason="override_required",
+                action=action,
+                approval_id=approval_id,
+                actor=actor,
+                role=role,
                 match=match,
             )
         if match.requires_controller and not self.registry.approvers[role].over_threshold:
@@ -184,14 +209,22 @@ class ApprovalGate:
             raise self._refuse(
                 f"{approval_id} is {match.amount:,.2f}, over the {threshold:,.0f} controller threshold. "
                 "Approve it with --role controller.",
-                reason="controller_required", action=action, approval_id=approval_id, actor=actor, role=role,
+                reason="controller_required",
+                action=action,
+                approval_id=approval_id,
+                actor=actor,
+                role=role,
                 match=match,
             )
 
         # Claim the draft first so two approvers racing cannot both create a bill.
         try:
             self.approvals.decide(
-                approval_id, status="approved", decided_by=actor, decided_role=role, note=note,
+                approval_id,
+                status="approved",
+                decided_by=actor,
+                decided_role=role,
+                note=note,
                 override_reason=override,
             )
         except ApprovalStateError as exc:
@@ -233,8 +266,12 @@ class ApprovalGate:
         reason = (reason or "").strip()
         if len(reason) < MIN_REASON_LENGTH:
             raise self._refuse(
-                f"Rejecting needs --reason of at least {MIN_REASON_LENGTH} characters.", reason="reason_required",
-                action=action, approval_id=approval_id, actor=actor, role=role,
+                f"Rejecting needs --reason of at least {MIN_REASON_LENGTH} characters.",
+                reason="reason_required",
+                action=action,
+                approval_id=approval_id,
+                actor=actor,
+                role=role,
             )
         try:
             final = self.approvals.decide(

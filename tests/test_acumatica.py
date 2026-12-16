@@ -25,31 +25,89 @@ def w(value):
 
 
 VENDORS = [
-    {"id": "b1", "VendorID": w("V1001"), "VendorName": w("Quillfeather Office Supply"), "Status": w("Active"),
-     "Terms": w("NET30"), "CurrencyID": w("USD"), "MainContact": {"Phone1": w("555-0101")}},
-    {"id": "b2", "VendorID": w("V1005"), "VendorName": w("Okenfold Fabrication Works"), "Status": w("On Hold"),
-     "Terms": w("NET60"), "CurrencyID": w("USD"), "MainContact": {"Phone1": w("555-0105")}},
-    {"id": "b3", "VendorID": w("V'2001"), "VendorName": w("O'Brien Fasteners"), "Status": w("Active"),
-     "CurrencyID": w("USD")},
+    {
+        "id": "b1",
+        "VendorID": w("V1001"),
+        "VendorName": w("Quillfeather Office Supply"),
+        "Status": w("Active"),
+        "Terms": w("NET30"),
+        "CurrencyID": w("USD"),
+        "MainContact": {"Phone1": w("555-0101")},
+    },
+    {
+        "id": "b2",
+        "VendorID": w("V1005"),
+        "VendorName": w("Okenfold Fabrication Works"),
+        "Status": w("On Hold"),
+        "Terms": w("NET60"),
+        "CurrencyID": w("USD"),
+        "MainContact": {"Phone1": w("555-0105")},
+    },
+    {
+        "id": "b3",
+        "VendorID": w("V'2001"),
+        "VendorName": w("O'Brien Fasteners"),
+        "Status": w("Active"),
+        "CurrencyID": w("USD"),
+    },
 ]
 
 PO = {
-    "id": "p1", "OrderNbr": w("PO000101"), "Type": w("Normal"), "VendorID": w("V1001"), "Status": w("Open"),
-    "Date": w("2026-10-05T00:00:00+00:00"), "CurrencyID": w("USD"), "Description": w("Office supplies Q4"),
+    "id": "p1",
+    "OrderNbr": w("PO000101"),
+    "Type": w("Normal"),
+    "VendorID": w("V1001"),
+    "Status": w("Open"),
+    "Date": w("2026-10-05T00:00:00+00:00"),
+    "CurrencyID": w("USD"),
+    "Description": w("Office supplies Q4"),
     "Details": [
-        {"LineNbr": w(2), "InventoryID": w("TONER-BK-85"), "Description": w("Black toner cartridge 85A"), "UOM": w("EA"),
-         "OrderQty": w(12.0), "UnitCost": w(68.0), PO_LINE_FIELDS["received_qty"]: w(12.0), PO_LINE_FIELDS["billed_qty"]: w(0.0)},
-        {"LineNbr": w(1), "InventoryID": w("PAPER-LTR-CS"), "Description": w("Copy paper, letter, 10-ream case"),
-         "UOM": w("CS"), "OrderQty": w(40.0), "UnitCost": w(42.5), PO_LINE_FIELDS["received_qty"]: w(40.0),
-         PO_LINE_FIELDS["billed_qty"]: w(0.0)},
-        {"LineNbr": w(3), "InventoryID": w("PEN-GEL-BLK"), "Description": w("Gel pens, black, box of 12"), "UOM": w("BX"),
-         "OrderQty": w(25.0), "UnitCost": w(14.2), PO_LINE_FIELDS["received_qty"]: w(25.0), PO_LINE_FIELDS["billed_qty"]: w(0.0)},
+        {
+            "LineNbr": w(2),
+            "InventoryID": w("TONER-BK-85"),
+            "Description": w("Black toner cartridge 85A"),
+            "UOM": w("EA"),
+            "OrderQty": w(12.0),
+            "UnitCost": w(68.0),
+            PO_LINE_FIELDS["received_qty"]: w(12.0),
+            PO_LINE_FIELDS["billed_qty"]: w(0.0),
+        },
+        {
+            "LineNbr": w(1),
+            "InventoryID": w("PAPER-LTR-CS"),
+            "Description": w("Copy paper, letter, 10-ream case"),
+            "UOM": w("CS"),
+            "OrderQty": w(40.0),
+            "UnitCost": w(42.5),
+            PO_LINE_FIELDS["received_qty"]: w(40.0),
+            PO_LINE_FIELDS["billed_qty"]: w(0.0),
+        },
+        {
+            "LineNbr": w(3),
+            "InventoryID": w("PEN-GEL-BLK"),
+            "Description": w("Gel pens, black, box of 12"),
+            "UOM": w("BX"),
+            "OrderQty": w(25.0),
+            "UnitCost": w(14.2),
+            PO_LINE_FIELDS["received_qty"]: w(25.0),
+            PO_LINE_FIELDS["billed_qty"]: w(0.0),
+        },
     ],
 }
 
 BILLS = [
-    {"id": "x1", "Type": w("Bill"), "ReferenceNbr": w("000777"), "Vendor": w("V1001"), "VendorRef": w("QOS-11"),
-     "Date": w("2026-09-01T00:00:00+00:00"), "Amount": w(10.0), "Status": w("Closed"), "Hold": w(False), "Details": []},
+    {
+        "id": "x1",
+        "Type": w("Bill"),
+        "ReferenceNbr": w("000777"),
+        "Vendor": w("V1001"),
+        "VendorRef": w("QOS-11"),
+        "Date": w("2026-09-01T00:00:00+00:00"),
+        "Amount": w(10.0),
+        "Status": w("Closed"),
+        "Hold": w(False),
+        "Details": [],
+    },
 ]
 
 
@@ -86,7 +144,7 @@ class FakeAcumatica:
             return httpx.Response(401)
 
         assert path.startswith(PREFIX), path
-        entity = path[len(PREFIX):]
+        entity = path[len(PREFIX) :]
         flt = request.url.params.get("$filter", "")
         if request.method == "GET" and entity == "/Vendor":
             return httpx.Response(200, json=[v for v in VENDORS if self._matches(v, flt)])
@@ -98,10 +156,16 @@ class FakeAcumatica:
             body = json.loads(request.content)
             self.created.append(body)
             amount = sum(d["Qty"]["value"] * d["UnitCost"]["value"] for d in body["Details"])
-            return httpx.Response(200, json={
-                **body, "id": "new", "ReferenceNbr": w("000999"), "Amount": w(amount),
-                "Status": w("On Hold" if body["Hold"]["value"] else "Balanced"),
-            })
+            return httpx.Response(
+                200,
+                json={
+                    **body,
+                    "id": "new",
+                    "ReferenceNbr": w("000999"),
+                    "Amount": w(amount),
+                    "Status": w("On Hold" if body["Hold"]["value"] else "Balanced"),
+                },
+            )
         return httpx.Response(404)
 
     @staticmethod
@@ -213,8 +277,20 @@ def test_find_bills_normalizes_vendor_ref(acu):
 def test_create_bill_puts_a_held_bill_with_wrapped_values(acu, fake):
     bill = acu.create_bill(
         NewBill(
-            vendor_id="V1001", vendor_ref="QOS-24117", date="2026-11-18", description="APR-00001",
-            lines=[BillLine(po_number="PO000101", po_line=1, item_id="PAPER-LTR-CS", description="Copy paper", quantity=40, unit_cost=42.5)],
+            vendor_id="V1001",
+            vendor_ref="QOS-24117",
+            date="2026-11-18",
+            description="APR-00001",
+            lines=[
+                BillLine(
+                    po_number="PO000101",
+                    po_line=1,
+                    item_id="PAPER-LTR-CS",
+                    description="Copy paper",
+                    quantity=40,
+                    unit_cost=42.5,
+                )
+            ],
             approval_id="APR-00001",
         )
     )

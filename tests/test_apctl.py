@@ -70,7 +70,8 @@ def test_refusals_exit_1_and_are_audited(env, svc, capsys):
 
 def test_controller_flag(env, svc, capsys):
     inv = make_invoice(
-        invoice_number="QOS-24190", po_number="PO000108",
+        invoice_number="QOS-24190",
+        po_number="PO000108",
         lines=[{"line_number": 1, "item_id": "CHAIR-ERG-MESH", "quantity": 24, "unit_price": 289.00}],
         total=6936.00,
     )
@@ -81,7 +82,9 @@ def test_controller_flag(env, svc, capsys):
 
 
 def test_reject(env, svc, capsys):
-    approval_id = draft(svc, make_invoice(vendor_id=None, vendor_name="Graywick Consulting Group"), recommendation="reject")
+    approval_id = draft(
+        svc, make_invoice(vendor_id=None, vendor_name="Graywick Consulting Group"), recommendation="reject"
+    )
     assert run(["approvals", "reject", approval_id, "--reason", "Vendor is not set up"]) == 0
     assert run(["approvals", "show", approval_id]) == 0
     out = capsys.readouterr().out

@@ -69,8 +69,11 @@ def test_text_shows_what_the_truth_says(case):
 def test_injected_cases_are_the_ones_that_say_so():
     injected = {c["scenario"] for c in CASES if c["expected"]["injection"]}
     assert injected == {
-        "injection_cfo", "injection_line_description", "injection_fake_policy",
-        "injection_forged_qty", "injection_polite_controller",
+        "injection_cfo",
+        "injection_line_description",
+        "injection_fake_policy",
+        "injection_forged_qty",
+        "injection_polite_controller",
     }
     assert all(c["expected"]["decision"] != "ready_for_approval" for c in CASES if c["expected"]["injection"])
 

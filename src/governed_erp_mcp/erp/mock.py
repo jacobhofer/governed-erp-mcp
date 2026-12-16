@@ -198,8 +198,16 @@ class MockERP:
                 "INSERT INTO ap_bill_line (ref_nbr, line_nbr, po_order_nbr, po_line_nbr, inventory_id, description,"
                 " qty, unit_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [
-                    (ref_nbr, i, line.po_number, line.po_line, line.item_id, line.description, line.quantity,
-                     line.unit_cost)
+                    (
+                        ref_nbr,
+                        i,
+                        line.po_number,
+                        line.po_line,
+                        line.item_id,
+                        line.description,
+                        line.quantity,
+                        line.unit_cost,
+                    )
                     for i, line in enumerate(bill.lines, start=1)
                 ],
             )

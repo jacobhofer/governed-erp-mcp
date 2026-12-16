@@ -86,7 +86,11 @@ def test_new_bill_has_no_way_to_set_bank_details():
 def test_create_bill_rejects_unknown_po_line(erp):
     with pytest.raises(ERPError, match="does not exist"):
         erp.create_bill(
-            NewBill(vendor_id="V1001", vendor_ref="X", lines=[BillLine(po_number="PO000101", po_line=9, quantity=1, unit_cost=1)])
+            NewBill(
+                vendor_id="V1001",
+                vendor_ref="X",
+                lines=[BillLine(po_number="PO000101", po_line=9, quantity=1, unit_cost=1)],
+            )
         )
 
 

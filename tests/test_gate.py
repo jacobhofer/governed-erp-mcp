@@ -28,9 +28,18 @@ def live_flags(refusal: GateRefusal) -> list[str]:
 
 def price_variance_invoice():
     return make_invoice(
-        vendor_id="V1002", vendor_name="Brindlewood Industrial Parts", invoice_number="BIP-55120", po_number="PO000102",
+        vendor_id="V1002",
+        vendor_name="Brindlewood Industrial Parts",
+        invoice_number="BIP-55120",
+        po_number="PO000102",
         lines=[
-            {"line_number": 1, "item_id": "BRG-6204-2RS", "description": "Bearing", "quantity": 200, "unit_price": 7.10},
+            {
+                "line_number": 1,
+                "item_id": "BRG-6204-2RS",
+                "description": "Bearing",
+                "quantity": 200,
+                "unit_price": 7.10,
+            },
             {"line_number": 2, "item_id": "BELT-V-A42", "description": "V-belt", "quantity": 50, "unit_price": 11.40},
         ],
         total=1990.00,
@@ -39,8 +48,17 @@ def price_variance_invoice():
 
 def chairs_invoice(number="QOS-24190"):
     return make_invoice(
-        invoice_number=number, po_number="PO000108",
-        lines=[{"line_number": 1, "item_id": "CHAIR-ERG-MESH", "description": "Ergonomic mesh task chair", "quantity": 24, "unit_price": 289.00}],
+        invoice_number=number,
+        po_number="PO000108",
+        lines=[
+            {
+                "line_number": 1,
+                "item_id": "CHAIR-ERG-MESH",
+                "description": "Ergonomic mesh task chair",
+                "quantity": 24,
+                "unit_price": 289.00,
+            }
+        ],
         total=6936.00,
     )
 
@@ -161,7 +179,9 @@ def test_original_can_be_approved_after_a_later_copy_is_queued(gate, services):
 
 def test_bank_change_never_changes_where_we_pay(gate, services, erp):
     before = erp.vendor_bank_snapshot()
-    inv = make_invoice(remit_to={"bank_name": "Example Harbor Trust", "routing_number": "965000055", "account_number": "2209987731"})
+    inv = make_invoice(
+        remit_to={"bank_name": "Example Harbor Trust", "routing_number": "965000055", "account_number": "2209987731"}
+    )
     approval_id = draft(services, inv, recommendation="review")
     result = gate.approve(approval_id, actor=CLERK, override="Treasury called 555-0101; no change was requested")
     assert erp.vendor_bank_snapshot() == before
@@ -203,6 +223,10 @@ def test_every_refusal_is_audited(gate, services, audit):
         with pytest.raises(GateRefusal):
             attempt()
     assert [r["reason"] for r in refusals(audit)] == [
-        "controller_required", "separation_of_duties", "unknown_approver_role", "not_found", "reason_required",
+        "controller_required",
+        "separation_of_duties",
+        "unknown_approver_role",
+        "not_found",
+        "reason_required",
     ]
     assert audit.verify().ok

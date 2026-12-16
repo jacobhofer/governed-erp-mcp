@@ -38,7 +38,56 @@ ENFORCED_RULES = {
 }
 
 _STOPWORDS = frozenset(
-    ["a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have", "if", "in", "into", "is", "it", "its", "of", "on", "or", "that", "the", "this", "to", "was", "were", "will", "with", "we", "our", "you", "your", "do", "does", "not", "no", "can", "may", "must", "should", "what", "when", "which", "who", "how", "any", "all"]
+    [
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "for",
+        "from",
+        "has",
+        "have",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "its",
+        "of",
+        "on",
+        "or",
+        "that",
+        "the",
+        "this",
+        "to",
+        "was",
+        "were",
+        "will",
+        "with",
+        "we",
+        "our",
+        "you",
+        "your",
+        "do",
+        "does",
+        "not",
+        "no",
+        "can",
+        "may",
+        "must",
+        "should",
+        "what",
+        "when",
+        "which",
+        "who",
+        "how",
+        "any",
+        "all",
+    ]
 )
 _TOKEN = re.compile(r"[a-z0-9]+")
 _THOUSANDS = re.compile(r"(?<=\d),(?=\d{3})")
@@ -166,9 +215,11 @@ class KnowledgeBase:
                 raw = yaml.safe_load(front) or {}
                 meta = DocMeta.model_validate(raw)
             except (yaml.YAMLError, ValidationError) as exc:
-                detail = "; ".join(
-                    f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()
-                ) if isinstance(exc, ValidationError) else str(exc)
+                detail = (
+                    "; ".join(f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors())
+                    if isinstance(exc, ValidationError)
+                    else str(exc)
+                )
                 self.problems.append(f"{path.name}: invalid frontmatter ({detail})")
                 continue
             if meta.id in self.docs:
@@ -180,9 +231,7 @@ class KnowledgeBase:
         for doc in self.docs.values():
             for heading, text in _sections(doc.body):
                 self.chunks.append(Chunk(doc_id=doc.meta.id, section=heading, text=text))
-        self._tokens = [
-            tokenize(f"{self.docs[c.doc_id].meta.title} {c.section} {c.text}") for c in self.chunks
-        ]
+        self._tokens = [tokenize(f"{self.docs[c.doc_id].meta.title} {c.section} {c.text}") for c in self.chunks]
         self._tf = [Counter(tokens) for tokens in self._tokens]
         self._avgdl = (sum(len(t) for t in self._tokens) / len(self._tokens)) if self._tokens else 0.0
         df: Counter[str] = Counter()

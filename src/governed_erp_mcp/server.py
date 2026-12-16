@@ -125,9 +125,7 @@ def audited(svc: Services, name: str, fn: Callable[..., dict[str, Any]]) -> Call
         try:
             result = fn(*args, **kwargs)
         except Refusal as exc:
-            svc.audit.append(
-                "refusal", actor=svc.actor, reason=exc.reason, message=str(exc), detail=exc.detail, **base
-            )
+            svc.audit.append("refusal", actor=svc.actor, reason=exc.reason, message=str(exc), detail=exc.detail, **base)
             raise
         except ToolError as exc:
             svc.audit.append("tool_call", actor=svc.actor, outcome="error", error=str(exc), **base)

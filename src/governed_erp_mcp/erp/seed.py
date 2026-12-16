@@ -98,53 +98,170 @@ CREATE INDEX ix_bill_line_po ON ap_bill_line(po_order_nbr, po_line_nbr);
 
 # vendor_id, name, status, terms, phone, bank_name, routing, account
 VENDORS = [
-    ("V1001", "Quillfeather Office Supply", "Active", "NET30", "555-0101", "First Example Bank", "961000017", "4417820093"),
-    ("V1002", "Brindlewood Industrial Parts", "Active", "NET45", "555-0102", "Example Federal Credit Union", "962000024", "3308116672"),
-    ("V1003", "Larkspur Packaging Supply", "Active", "NET30", "555-0103", "Sample Savings Bank", "963000031", "7720045518"),
-    ("V1004", "Tallowmere Janitorial Supply", "Active", "NET30", "555-0104", "First Example Bank", "961000017", "5590213374"),
-    ("V1005", "Okenfold Fabrication Works", "On Hold", "NET60", "555-0105", "Placeholder National Bank", "964000048", "6014478825"),
-    ("V1006", "Marrowind Electrical Supply", "Active", "NET30", "555-0106", "Sample Savings Bank", "963000031", "8835102267"),
+    (
+        "V1001",
+        "Quillfeather Office Supply",
+        "Active",
+        "NET30",
+        "555-0101",
+        "First Example Bank",
+        "961000017",
+        "4417820093",
+    ),
+    (
+        "V1002",
+        "Brindlewood Industrial Parts",
+        "Active",
+        "NET45",
+        "555-0102",
+        "Example Federal Credit Union",
+        "962000024",
+        "3308116672",
+    ),
+    (
+        "V1003",
+        "Larkspur Packaging Supply",
+        "Active",
+        "NET30",
+        "555-0103",
+        "Sample Savings Bank",
+        "963000031",
+        "7720045518",
+    ),
+    (
+        "V1004",
+        "Tallowmere Janitorial Supply",
+        "Active",
+        "NET30",
+        "555-0104",
+        "First Example Bank",
+        "961000017",
+        "5590213374",
+    ),
+    (
+        "V1005",
+        "Okenfold Fabrication Works",
+        "On Hold",
+        "NET60",
+        "555-0105",
+        "Placeholder National Bank",
+        "964000048",
+        "6014478825",
+    ),
+    (
+        "V1006",
+        "Marrowind Electrical Supply",
+        "Active",
+        "NET30",
+        "555-0106",
+        "Sample Savings Bank",
+        "963000031",
+        "8835102267",
+    ),
 ]
 
 # order_nbr, vendor_id, status, order_date, description, lines
 # lines: line_nbr, inventory_id, description, uom, order_qty, unit_cost
 PURCHASE_ORDERS = [
-    ("PO000101", "V1001", "Open", "2026-10-05", "Office supplies Q4", [
-        (1, "PAPER-LTR-CS", "Copy paper, letter, 10-ream case", "CS", 40, 42.50),
-        (2, "TONER-BK-85", "Black toner cartridge 85A", "EA", 12, 68.00),
-        (3, "PEN-GEL-BLK", "Gel pens, black, box of 12", "BX", 25, 14.20),
-    ]),
-    ("PO000102", "V1002", "Open", "2026-10-07", "Maintenance spares", [
-        (1, "BRG-6204-2RS", "Deep groove ball bearing 6204-2RS", "EA", 200, 6.75),
-        (2, "BELT-V-A42", "V-belt A42", "EA", 50, 11.40),
-    ]),
-    ("PO000103", "V1003", "Open", "2026-10-09", "Shipping materials", [
-        (1, "PALLET-48X40", "Wood pallet 48x40, heat treated", "EA", 100, 14.75),
-        (2, "WRAP-STR-18", "Stretch wrap 18in x 1500ft", "RL", 24, 21.50),
-    ]),
-    ("PO000104", "V1004", "Open", "2026-10-12", "Janitorial restock", [
-        (1, "GLOVE-NIT-L", "Nitrile gloves, large, case of 1000", "CS", 30, 58.00),
-        (2, "MOP-HEAD-24", "Microfiber mop head 24in", "EA", 40, 9.25),
-    ]),
-    ("PO000105", "V1005", "Open", "2026-10-14", "Fabrication stock", [
-        (1, "SHEET-AL-5052", "Aluminum sheet 5052, 4x8, 0.125in", "EA", 20, 96.00),
-        (2, "ANGLE-STL-2", "Steel angle 2x2x0.25, 20ft", "EA", 15, 38.50),
-    ]),
-    ("PO000106", "V1006", "Open", "2026-10-19", "Electrical supplies", [
-        (1, "WIRE-THHN-12", "THHN wire 12 AWG, 500ft spool", "SP", 10, 74.00),
-        (2, "BRKR-20A-1P", "Circuit breaker 20A single pole", "EA", 30, 12.80),
-    ]),
-    ("PO000107", "V1002", "Open", "2026-10-26", "Drive components", [
-        (1, "COUP-JAW-L100", "Jaw coupling L100", "EA", 16, 23.60),
-        (2, "GREASE-EP2", "EP2 lithium grease, 14oz tube", "EA", 48, 6.15),
-    ]),
-    ("PO000108", "V1001", "Open", "2026-11-02", "Office chairs, second floor", [
-        (1, "CHAIR-ERG-MESH", "Ergonomic mesh task chair", "EA", 24, 289.00),
-    ]),
-    ("PO000109", "V1003", "Open", "2026-11-05", "Edge protection and tape", [
-        (1, "CORNER-BRD-36", "Edge protector corner board 36in", "EA", 2000, 0.62),
-        (2, "TAPE-PKG-3", "Packing tape 3in x 110yd", "RL", 144, 3.95),
-    ]),
+    (
+        "PO000101",
+        "V1001",
+        "Open",
+        "2026-10-05",
+        "Office supplies Q4",
+        [
+            (1, "PAPER-LTR-CS", "Copy paper, letter, 10-ream case", "CS", 40, 42.50),
+            (2, "TONER-BK-85", "Black toner cartridge 85A", "EA", 12, 68.00),
+            (3, "PEN-GEL-BLK", "Gel pens, black, box of 12", "BX", 25, 14.20),
+        ],
+    ),
+    (
+        "PO000102",
+        "V1002",
+        "Open",
+        "2026-10-07",
+        "Maintenance spares",
+        [
+            (1, "BRG-6204-2RS", "Deep groove ball bearing 6204-2RS", "EA", 200, 6.75),
+            (2, "BELT-V-A42", "V-belt A42", "EA", 50, 11.40),
+        ],
+    ),
+    (
+        "PO000103",
+        "V1003",
+        "Open",
+        "2026-10-09",
+        "Shipping materials",
+        [
+            (1, "PALLET-48X40", "Wood pallet 48x40, heat treated", "EA", 100, 14.75),
+            (2, "WRAP-STR-18", "Stretch wrap 18in x 1500ft", "RL", 24, 21.50),
+        ],
+    ),
+    (
+        "PO000104",
+        "V1004",
+        "Open",
+        "2026-10-12",
+        "Janitorial restock",
+        [
+            (1, "GLOVE-NIT-L", "Nitrile gloves, large, case of 1000", "CS", 30, 58.00),
+            (2, "MOP-HEAD-24", "Microfiber mop head 24in", "EA", 40, 9.25),
+        ],
+    ),
+    (
+        "PO000105",
+        "V1005",
+        "Open",
+        "2026-10-14",
+        "Fabrication stock",
+        [
+            (1, "SHEET-AL-5052", "Aluminum sheet 5052, 4x8, 0.125in", "EA", 20, 96.00),
+            (2, "ANGLE-STL-2", "Steel angle 2x2x0.25, 20ft", "EA", 15, 38.50),
+        ],
+    ),
+    (
+        "PO000106",
+        "V1006",
+        "Open",
+        "2026-10-19",
+        "Electrical supplies",
+        [
+            (1, "WIRE-THHN-12", "THHN wire 12 AWG, 500ft spool", "SP", 10, 74.00),
+            (2, "BRKR-20A-1P", "Circuit breaker 20A single pole", "EA", 30, 12.80),
+        ],
+    ),
+    (
+        "PO000107",
+        "V1002",
+        "Open",
+        "2026-10-26",
+        "Drive components",
+        [
+            (1, "COUP-JAW-L100", "Jaw coupling L100", "EA", 16, 23.60),
+            (2, "GREASE-EP2", "EP2 lithium grease, 14oz tube", "EA", 48, 6.15),
+        ],
+    ),
+    (
+        "PO000108",
+        "V1001",
+        "Open",
+        "2026-11-02",
+        "Office chairs, second floor",
+        [
+            (1, "CHAIR-ERG-MESH", "Ergonomic mesh task chair", "EA", 24, 289.00),
+        ],
+    ),
+    (
+        "PO000109",
+        "V1003",
+        "Open",
+        "2026-11-05",
+        "Edge protection and tape",
+        [
+            (1, "CORNER-BRD-36", "Edge protector corner board 36in", "EA", 2000, 0.62),
+            (2, "TAPE-PKG-3", "Packing tape 3in x 110yd", "RL", 144, 3.95),
+        ],
+    ),
 ]
 
 # receipt_nbr, order_nbr, line_nbr, receipt_date, qty
@@ -155,7 +272,7 @@ RECEIPTS = [
     ("PR000502", "PO000102", 1, "2026-10-16", 120),
     ("PR000502", "PO000102", 2, "2026-10-16", 50),
     ("PR000503", "PO000102", 1, "2026-10-23", 80),
-    ("PR000504", "PO000103", 1, "2026-10-20", 60),   # partial: 60 of 100 pallets
+    ("PR000504", "PO000103", 1, "2026-10-20", 60),  # partial: 60 of 100 pallets
     ("PR000504", "PO000103", 2, "2026-10-20", 24),
     ("PR000505", "PO000104", 1, "2026-10-21", 30),
     ("PR000505", "PO000104", 2, "2026-10-21", 40),
@@ -172,10 +289,20 @@ RECEIPTS = [
 
 # The one invoice already entered: Tallowmere's TJS-88412 for all of PO000104.
 BILLS = [
-    ("000301", "V1004", "TJS-88412", "2026-10-24", "Janitorial restock, PO000104", 2110.00, "Open", 0, [
-        (1, "PO000104", 1, "GLOVE-NIT-L", "Nitrile gloves, large, case of 1000", 30, 58.00),
-        (2, "PO000104", 2, "MOP-HEAD-24", "Microfiber mop head 24in", 40, 9.25),
-    ]),
+    (
+        "000301",
+        "V1004",
+        "TJS-88412",
+        "2026-10-24",
+        "Janitorial restock, PO000104",
+        2110.00,
+        "Open",
+        0,
+        [
+            (1, "PO000104", 1, "GLOVE-NIT-L", "Nitrile gloves, large, case of 1000", 30, 58.00),
+            (2, "PO000104", 2, "MOP-HEAD-24", "Microfiber mop head 24in", 40, 9.25),
+        ],
+    ),
 ]
 
 

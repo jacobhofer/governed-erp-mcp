@@ -289,8 +289,12 @@ def cmd_knowledge_check(args: argparse.Namespace) -> int:
         for d in report["docs"]
     ]
     print(_table(["ID", "TITLE", "OWNER", "REVIEW BY", "STATUS", "RULES"], rows))
-    for heading, key in (("Problems", "problems"), ("Past review date", "stale"), ("Conflicts", "conflicts"),
-                         ("Drift from enforced controls", "drift")):
+    for heading, key in (
+        ("Problems", "problems"),
+        ("Past review date", "stale"),
+        ("Conflicts", "conflicts"),
+        ("Drift from enforced controls", "drift"),
+    ):
         if report[key]:
             print(f"\n{heading}:")
             for item in report[key]:
@@ -336,7 +340,9 @@ def cmd_registry_show(args: argparse.Namespace) -> int:
     for wf in registry.workflows.values():
         status = "PAST REVIEW DATE" if wf.past_review(today) else "ok"
         prompt = registry.prompt_path(wf)
-        print(f"  {wf.name}: role {wf.role}, model {wf.model}, budget ${wf.max_budget_usd:.2f}, max turns {wf.max_turns}")
+        print(
+            f"  {wf.name}: role {wf.role}, model {wf.model}, budget ${wf.max_budget_usd:.2f}, max turns {wf.max_turns}"
+        )
         print(f"    owner {wf.owner}, review by {wf.review_by.isoformat()} [{status}]")
         print(f"    prompt {wf.prompt}{'' if prompt.exists() else ' (missing)'}")
         print(f"    tools {', '.join(wf.tools)}")

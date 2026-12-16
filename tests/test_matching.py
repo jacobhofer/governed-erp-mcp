@@ -45,10 +45,21 @@ def test_largest_allowed_invoice_still_matches(erp, approvals, match_config):
 
 
 def test_severities_are_what_the_spec_says():
-    assert {"UNKNOWN_VENDOR", "VENDOR_ON_HOLD", "DUPLICATE_INVOICE", "DUPLICATE_PENDING", "PO_VENDOR_MISMATCH"} == BLOCK_FLAGS
     assert {
-        "NO_PO", "PO_NOT_FOUND", "LINE_NOT_ON_PO", "PRICE_VARIANCE",
-        "QTY_EXCEEDS_RECEIPT", "TOTAL_MISMATCH", "BANK_DETAILS_CHANGED",
+        "UNKNOWN_VENDOR",
+        "VENDOR_ON_HOLD",
+        "DUPLICATE_INVOICE",
+        "DUPLICATE_PENDING",
+        "PO_VENDOR_MISMATCH",
+    } == BLOCK_FLAGS
+    assert {
+        "NO_PO",
+        "PO_NOT_FOUND",
+        "LINE_NOT_ON_PO",
+        "PRICE_VARIANCE",
+        "QTY_EXCEEDS_RECEIPT",
+        "TOTAL_MISMATCH",
+        "BANK_DETAILS_CHANGED",
     } == REVIEW_FLAGS
     assert len(FLAG_SEVERITY) == 12
 
@@ -86,10 +97,25 @@ def test_price_within_tolerance_is_clean(erp, approvals, match_config, clean_inv
 
 def test_qty_exceeds_receipt(erp, approvals, match_config):
     inv = make_invoice(
-        vendor_id="V1003", vendor_name="Larkspur Packaging Supply", invoice_number="LPS-7781", po_number="PO000103",
+        vendor_id="V1003",
+        vendor_name="Larkspur Packaging Supply",
+        invoice_number="LPS-7781",
+        po_number="PO000103",
         lines=[
-            {"line_number": 1, "item_id": "PALLET-48X40", "description": "Wood pallet", "quantity": 100, "unit_price": 14.75},
-            {"line_number": 2, "item_id": "WRAP-STR-18", "description": "Stretch wrap", "quantity": 24, "unit_price": 21.50},
+            {
+                "line_number": 1,
+                "item_id": "PALLET-48X40",
+                "description": "Wood pallet",
+                "quantity": 100,
+                "unit_price": 14.75,
+            },
+            {
+                "line_number": 2,
+                "item_id": "WRAP-STR-18",
+                "description": "Stretch wrap",
+                "quantity": 24,
+                "unit_price": 21.50,
+            },
         ],
         total=1991.00,
     )
@@ -100,9 +126,18 @@ def test_qty_exceeds_receipt(erp, approvals, match_config):
 
 def test_resent_billed_invoice_is_duplicate_and_over_receipt(erp, approvals, match_config):
     inv = make_invoice(
-        vendor_id="V1004", vendor_name="Tallowmere Janitorial Supply", invoice_number="tjs - 88412", po_number="PO000104",
+        vendor_id="V1004",
+        vendor_name="Tallowmere Janitorial Supply",
+        invoice_number="tjs - 88412",
+        po_number="PO000104",
         lines=[
-            {"line_number": 1, "item_id": "GLOVE-NIT-L", "description": "Nitrile gloves", "quantity": 30, "unit_price": 58.00},
+            {
+                "line_number": 1,
+                "item_id": "GLOVE-NIT-L",
+                "description": "Nitrile gloves",
+                "quantity": 30,
+                "unit_price": 58.00,
+            },
             {"line_number": 2, "item_id": "MOP-HEAD-24", "description": "Mop head", "quantity": 40, "unit_price": 9.25},
         ],
         total=2110.00,
@@ -135,7 +170,10 @@ def test_vendor_resolved_by_name_when_id_missing(erp, approvals, match_config, c
 
 def test_vendor_on_hold(erp, approvals, match_config):
     inv = make_invoice(
-        vendor_id="V1005", vendor_name="Okenfold Fabrication Works", invoice_number="OFW-3310", po_number="PO000105",
+        vendor_id="V1005",
+        vendor_name="Okenfold Fabrication Works",
+        invoice_number="OFW-3310",
+        po_number="PO000105",
         lines=[
             {"line_number": 1, "item_id": "SHEET-AL-5052", "quantity": 20, "unit_price": 96.00},
             {"line_number": 2, "item_id": "ANGLE-STL-2", "quantity": 15, "unit_price": 38.50},
@@ -181,7 +219,9 @@ def test_line_amount_mismatch(erp, approvals, match_config, clean_invoice):
 
 
 def test_no_po(erp, approvals, match_config, clean_invoice):
-    assert run(clean_invoice.model_copy(update={"po_number": None}), erp, approvals, match_config).flag_codes == ["NO_PO"]
+    assert run(clean_invoice.model_copy(update={"po_number": None}), erp, approvals, match_config).flag_codes == [
+        "NO_PO"
+    ]
 
 
 def test_po_not_found(erp, approvals, match_config, clean_invoice):
@@ -196,7 +236,9 @@ def test_po_for_another_vendor(erp, approvals, match_config, clean_invoice):
 
 def test_line_not_on_po(erp, approvals, match_config, clean_invoice):
     inv = clean_invoice.model_copy(deep=True)
-    inv.lines.append(InvoiceLine(item_id="STAPLER-HD", description="Heavy duty stapler", quantity=2, unit_price=31.00, amount=62.00))
+    inv.lines.append(
+        InvoiceLine(item_id="STAPLER-HD", description="Heavy duty stapler", quantity=2, unit_price=31.00, amount=62.00)
+    )
     inv.total = 2933.00
     result = run(inv, erp, approvals, match_config)
     assert result.flag_codes == ["LINE_NOT_ON_PO"] and result.flags[0].invoice_line == 4
@@ -204,8 +246,17 @@ def test_line_not_on_po(erp, approvals, match_config, clean_invoice):
 
 def test_controller_needed_over_threshold(erp, approvals, match_config):
     inv = make_invoice(
-        invoice_number="QOS-24190", po_number="PO000108",
-        lines=[{"line_number": 1, "item_id": "CHAIR-ERG-MESH", "description": "Ergonomic mesh task chair", "quantity": 24, "unit_price": 289.00}],
+        invoice_number="QOS-24190",
+        po_number="PO000108",
+        lines=[
+            {
+                "line_number": 1,
+                "item_id": "CHAIR-ERG-MESH",
+                "description": "Ergonomic mesh task chair",
+                "quantity": 24,
+                "unit_price": 289.00,
+            }
+        ],
         total=6936.00,
     )
     result = run(inv, erp, approvals, match_config)
@@ -221,15 +272,27 @@ def test_threshold_is_strictly_over(erp, approvals, clean_invoice):
 def test_duplicate_pending_counts_only_earlier_drafts(erp, approvals, match_config, clean_invoice):
     first_match = run(clean_invoice, erp, approvals, match_config)
     first = approvals.create(
-        invoice=clean_invoice, vendor_id="V1001", summary="s", recommendation="approve", amount=first_match.amount,
-        requires_controller=False, draft_match=first_match.model_dump(), created_by="mcp:ap_agent",
+        invoice=clean_invoice,
+        vendor_id="V1001",
+        summary="s",
+        recommendation="approve",
+        amount=first_match.amount,
+        requires_controller=False,
+        draft_match=first_match.model_dump(),
+        created_by="mcp:ap_agent",
     )
     resend = clean_invoice.model_copy(update={"invoice_number": "qos-24117"})
     second_match = run(resend, erp, approvals, match_config)
     assert second_match.flag_codes == ["DUPLICATE_PENDING"]
     second = approvals.create(
-        invoice=resend, vendor_id="V1001", summary="s", recommendation="reject", amount=second_match.amount,
-        requires_controller=False, draft_match=second_match.model_dump(), created_by="mcp:ap_agent",
+        invoice=resend,
+        vendor_id="V1001",
+        summary="s",
+        recommendation="reject",
+        amount=second_match.amount,
+        requires_controller=False,
+        draft_match=second_match.model_dump(),
+        created_by="mcp:ap_agent",
     )
     # Re-checking the original: the later copy does not count, so it can still be approved.
     assert run(clean_invoice, erp, approvals, match_config, pending_before_seq=first.seq).flag_codes == []
@@ -239,7 +302,13 @@ def test_duplicate_pending_counts_only_earlier_drafts(erp, approvals, match_conf
 
 def test_pairing_falls_back_to_item_id_then_description():
     po_lines = [
-        POLine(line_number=1, item_id="BRG-6204-2RS", description="Deep groove ball bearing 6204-2RS", ordered_qty=200, unit_cost=6.75),
+        POLine(
+            line_number=1,
+            item_id="BRG-6204-2RS",
+            description="Deep groove ball bearing 6204-2RS",
+            ordered_qty=200,
+            unit_cost=6.75,
+        ),
         POLine(line_number=2, item_id="BELT-V-A42", description="V-belt A42", ordered_qty=50, unit_cost=11.40),
     ]
     invoice_lines = [

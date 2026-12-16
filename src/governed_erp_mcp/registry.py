@@ -134,12 +134,16 @@ def parse_registry(raw: Any, path: Path) -> Registry:
 
     controls = _parse(Controls, raw.get("controls") or {}, "controls", problems)
 
-    roles = {n: _parse(RoleSpec, b, f"roles.{n}", problems) for n, b in _named(raw.get("roles"), "roles", problems).items()}
+    roles = {
+        n: _parse(RoleSpec, b, f"roles.{n}", problems) for n, b in _named(raw.get("roles"), "roles", problems).items()
+    }
     approvers = {
         n: _parse(ApproverSpec, b, f"approvers.{n}", problems)
         for n, b in _named(raw.get("approvers"), "approvers", problems).items()
     }
-    tools = {n: _parse(ToolSpec, b, f"tools.{n}", problems) for n, b in _named(raw.get("tools"), "tools", problems).items()}
+    tools = {
+        n: _parse(ToolSpec, b, f"tools.{n}", problems) for n, b in _named(raw.get("tools"), "tools", problems).items()
+    }
     workflows = {
         n: _parse(WorkflowSpec, b, f"workflows.{n}", problems)
         for n, b in _named(raw.get("workflows"), "workflows", problems).items()
@@ -175,9 +179,7 @@ def parse_registry(raw: Any, path: Path) -> Registry:
             if tool_name not in tools:
                 problems.append(f"workflows.{name}: tool {tool_name!r} is not in the registry")
             elif tool is not None and wf.role not in tool.roles:
-                problems.append(
-                    f"workflows.{name}: role {wf.role!r} is not allowed to call {tool_name!r}"
-                )
+                problems.append(f"workflows.{name}: role {wf.role!r} is not allowed to call {tool_name!r}")
 
     if problems:
         raise RegistryError(f"{path} is invalid:\n  - " + "\n  - ".join(problems))

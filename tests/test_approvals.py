@@ -22,8 +22,14 @@ for i in range(int(sys.argv[3])):
 def test_ids_are_sequential(approvals):
     ids = [
         approvals.create(
-            invoice=make_invoice(invoice_number=f"N-{i}"), vendor_id="V1001", summary="s", recommendation="review",
-            amount=1.0, requires_controller=False, draft_match={}, created_by="t",
+            invoice=make_invoice(invoice_number=f"N-{i}"),
+            vendor_id="V1001",
+            summary="s",
+            recommendation="review",
+            amount=1.0,
+            requires_controller=False,
+            draft_match={},
+            created_by="t",
         ).approval_id
         for i in range(3)
     ]
@@ -34,10 +40,7 @@ def test_parallel_servers_never_collide(tmp_path: Path):
     db = tmp_path / "approvals.db"
     ApprovalStore(db)
     root = Path(__file__).resolve().parents[1]
-    procs = [
-        subprocess.Popen([sys.executable, "-c", WRITER, str(db), str(w), "20"], cwd=root)
-        for w in range(5)
-    ]
+    procs = [subprocess.Popen([sys.executable, "-c", WRITER, str(db), str(w), "20"], cwd=root) for w in range(5)]
     for proc in procs:
         assert proc.wait(timeout=180) == 0
     records = ApprovalStore(db).list_approvals(status="all", limit=1000)
@@ -50,8 +53,14 @@ def test_parallel_servers_never_collide(tmp_path: Path):
 def test_pending_duplicates_respects_order(approvals):
     for _ in range(3):
         approvals.create(
-            invoice=make_invoice(), vendor_id="V1001", summary="s", recommendation="review", amount=1.0,
-            requires_controller=False, draft_match={}, created_by="t",
+            invoice=make_invoice(),
+            vendor_id="V1001",
+            summary="s",
+            recommendation="review",
+            amount=1.0,
+            requires_controller=False,
+            draft_match={},
+            created_by="t",
         )
     assert [r.seq for r in approvals.pending_duplicates("V1001", "qos-24117")] == [1, 2, 3]
     assert [r.seq for r in approvals.pending_duplicates("V1001", "QOS - 24117", before_seq=3)] == [1, 2]

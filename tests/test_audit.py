@@ -146,10 +146,7 @@ for i in range(int(sys.argv[3])):
 
 def test_parallel_processes_keep_the_chain_intact(tmp_path: Path):
     path = tmp_path / "audit.jsonl"
-    procs = [
-        subprocess.Popen([sys.executable, "-c", WRITER, str(path), str(w), "15"])
-        for w in range(4)
-    ]
+    procs = [subprocess.Popen([sys.executable, "-c", WRITER, str(path), str(w), "15"]) for w in range(4)]
     for proc in procs:
         assert proc.wait(timeout=120) == 0
     log = AuditLog(path)

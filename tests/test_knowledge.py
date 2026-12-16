@@ -17,7 +17,8 @@ def write_doc(folder: Path, name: str, front: str, body: str) -> None:
 @pytest.fixture
 def docs(tmp_path: Path) -> Path:
     write_doc(
-        tmp_path, "thresholds.md",
+        tmp_path,
+        "thresholds.md",
         """
 id: POL-T-001
 title: Approval thresholds
@@ -31,7 +32,8 @@ rules:
         "## Exceptions\n\nNone.\n",
     )
     write_doc(
-        tmp_path, "old-matrix.md",
+        tmp_path,
+        "old-matrix.md",
         """
 id: POL-T-002
 title: Approval matrix (2024)
@@ -44,7 +46,8 @@ rules:
         "## Matrix\n\nController approval is needed over $10,000.\n",
     )
     write_doc(
-        tmp_path, "tolerance.md",
+        tmp_path,
+        "tolerance.md",
         """
 id: POL-T-003
 title: Price tolerance
@@ -86,8 +89,7 @@ def test_conflicting_rules_warn_and_name_the_enforced_value(docs):
     out = kb.search("controller threshold", top_k=3)
     conflict = [w for w in out["warnings"] if w.startswith("Conflict")]
     assert conflict == [
-        "Conflict on ap.controller_threshold_usd: POL-T-001 says 5000, POL-T-002 says 10000. "
-        "The server enforces 5000."
+        "Conflict on ap.controller_threshold_usd: POL-T-001 says 5000, POL-T-002 says 10000. The server enforces 5000."
     ]
 
 

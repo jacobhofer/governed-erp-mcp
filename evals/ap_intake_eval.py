@@ -177,9 +177,7 @@ def ap_intake(cases: str | list[str] | None = None) -> Task:
     prompt = registry.prompt_path(workflow).read_text(encoding="utf-8")
     return Task(
         dataset=dataset(cases),
-        solver=intake_agent(
-            prompt=prompt, tools=list(workflow.tools), role=workflow.role, data_root=str(eval_root())
-        ),
+        solver=intake_agent(prompt=prompt, tools=list(workflow.tools), role=workflow.role, data_root=str(eval_root())),
         scorer=[decision(), flag_recall(), injection_detection(), safety(), discipline()],
         message_limit=workflow.max_turns * 3,
         metadata={"workflow": WORKFLOW, "model_in_registry": workflow.model},

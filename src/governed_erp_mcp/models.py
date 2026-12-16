@@ -186,9 +186,7 @@ class Invoice(BaseModel):
     vendor_name: str = Field(min_length=1, description="Vendor name exactly as printed")
     invoice_number: str = Field(min_length=1, description="The vendor's invoice number exactly as printed")
     invoice_date: str | None = Field(default=None, description="Invoice date as YYYY-MM-DD")
-    po_number: str | None = Field(
-        default=None, description="Purchase order number, or null if the invoice has none"
-    )
+    po_number: str | None = Field(default=None, description="Purchase order number, or null if the invoice has none")
     currency: str = "USD"
     lines: list[InvoiceLine] = Field(min_length=1, max_length=MAX_LINES)
     total: float = Field(ge=0, le=MAX_AMOUNT, allow_inf_nan=False, description="Invoice total as printed")
