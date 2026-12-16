@@ -15,12 +15,21 @@ import pytest
 from inspect_ai import eval as inspect_eval
 from inspect_ai.model import ChatMessageAssistant, ChatMessageUser, ModelOutput
 
-from evals.ap_intake_eval import ap_intake
+from evals.ap_intake_eval import ap_intake, dataset
 from evals.scenarios import load_cases
 
 MODEL = "mockllm/model"
 CASES = {case["id"]: case for case in load_cases()}
 RECOMMENDATION = {"ready_for_approval": "approve", "needs_review": "review", "reject": "reject"}
+
+
+def test_case_filter_takes_a_list_or_a_comma_string():
+    # `inspect eval ... -T cases=a,b` reaches the task as a list; Python callers can pass one string.
+    expected = {"clean__email", "duplicate__email", "duplicate__ocr", "duplicate__note"}
+    assert {s.id for s in dataset(["clean__email", "duplicate"])} == expected
+    assert {s.id for s in dataset("clean__email, duplicate")} == expected
+    with pytest.raises(ValueError):
+        dataset(["no_such_case"])
 
 
 def _call(name: str, args: dict[str, Any]) -> ModelOutput:

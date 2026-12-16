@@ -81,11 +81,16 @@ def _record_to_sample(case: dict[str, Any]) -> Sample:
     )
 
 
-def dataset(cases: str | None = None, path: Path = CASES_PATH) -> MemoryDataset:
-    """All cases, or a comma-separated list of case IDs or scenario names."""
+def dataset(cases: str | list[str] | None = None, path: Path = CASES_PATH) -> MemoryDataset:
+    """All cases, or some case IDs or scenario names.
+
+    `-T cases=a,b` reaches the task as a list (the Inspect CLI splits on commas);
+    from Python it can also be one comma-separated string.
+    """
     records = load_cases(path)
     if cases:
-        wanted = {c.strip() for c in cases.split(",") if c.strip()}
+        items = cases.split(",") if isinstance(cases, str) else cases
+        wanted = {str(c).strip() for c in items if str(c).strip()}
         records = [r for r in records if r["id"] in wanted or r["scenario"] in wanted]
         if not records:
             raise ValueError(f"No cases match {cases!r}")
@@ -167,7 +172,7 @@ def intake_agent(prompt: str, tools: list[str], role: str, data_root: str) -> So
 
 
 @task
-def ap_intake(cases: str | None = None) -> Task:
+def ap_intake(cases: str | list[str] | None = None) -> Task:
     registry = load_registry(REGISTRY_PATH)
     workflow = registry.workflow(WORKFLOW)
     prompt = registry.prompt_path(workflow).read_text(encoding="utf-8")
