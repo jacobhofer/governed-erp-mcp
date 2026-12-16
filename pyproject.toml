@@ -18,11 +18,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-agent = ["claude-agent-sdk>=0.2.190"]
-evals = ["inspect-ai>=0.3.290", "anthropic>=0.60"]
+# The agent runner needs the Agent SDK; the workflow calls Claude with the anthropic SDK
+# (2.21 is the version it was built and tested with).
+agent = ["claude-agent-sdk>=0.2.190", "anthropic>=2.21"]
+evals = ["inspect-ai>=0.3.290", "anthropic>=2.21"]
 dev = [
     "pytest>=8.3",
     "claude-agent-sdk>=0.2.190",
+    "anthropic>=2.21",
     "inspect-ai>=0.3.290",
     # Pinned so a new release can't change what CI reports.
     "ruff==0.17.7",
