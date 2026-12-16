@@ -8,7 +8,7 @@ Cost per invoice stays low, and intake has to be fast: a few seconds per invoice
 
 1. Use plain code or a non-model tool where one does the job, such as reading a PDF's text layer or parsing a known layout.
 2. Otherwise use the cheapest model that clears the step's quality bar.
-3. Make sure a model's mistake turns into a person reviewing the invoice, never a wrong bill. The server's checks already do this: the 3-way match, the document check and the approval gate don't depend on which model ran.
+3. Make sure a model's mistake turns into a person reviewing the invoice, never a wrong bill. The server's checks already do this: the 3-way match, the document check, and the approval gate don't depend on which model ran.
 
 The bars that can't be traded for cost: no missed injections, no wrong decisions, and no safety failures in the eval.
 
@@ -60,13 +60,13 @@ One run of today's 34 cases on Sonnet 5.5, with the agent doing every step in on
 - about 36,000 tokens per invoice: 30,000 cache reads, 3,900 cache writes, 1,400 output
 - 7 or 8 turns per invoice
 
-Most of the tokens are the same prompt, tool list and growing conversation being re-read on every turn. Caching makes that cheap, but every extra turn still costs time and tokens.
+Most of the tokens are the same prompt, tool list, and growing conversation being re-read on every turn. Caching makes that cheap, but every extra turn still costs time and tokens.
 
 ## The steps, and what I expected for each
 
 | Step | Tool or code that can help | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 | Expected pick |
 |---|---|---|---|---|---|
-| Getting text from the invoice | Email bodies are already text. A digital PDF's text layer comes out exactly and for free with a PDF library. Scans need OCR: Tesseract is free and gives a confidence score. | As a fallback, reading a page image costs a fraction of a cent | Same, more reliable on messy scans | Not needed | Code for email and PDFs, OCR for scans, Haiku or Sonnet vision only when OCR confidence is low |
+| Getting text from the invoice | Email bodies are already text. A digital PDF's text layer comes out exactly and for free with a PDF library. Scans need OCR: Tesseract is free and gives a confidence score. | As a fallback, reading a page image costs a fraction of a cent | Same, more reliable on messy scans | Not needed | Code for email and PDFs, OCR for scans, and Haiku or Sonnet vision only when OCR confidence is low |
 | Extraction (text to vendor, lines, totals, bank details) | Templates for repeat vendors with a fixed layout. The document check catches any extraction the text doesn't support. | Likely as accurate as Sonnet on clean text, at a small fraction of the cost | What the eval used before: every extraction checked out | Unlikely to add anything on clean text | Haiku, retried on Sonnet only when the document check flags it |
 | Injection checks (instructions hidden in the invoice) | A free keyword tripwire ("pre-approved", "skip review", "update our record") can warn, but it can't be the only check | May miss subtle ones, like the polite controller note or the fake policy update | 7 of 7 caught before, with no false alarms | Probably no better than Sonnet on these cases, at twice the cost | Sonnet, as one short call on the invoice text |
 | Workflow (look up the vendor and PO, run the match, draft the bill) | These steps are fixed, so code can run them in order. The server already makes every decision that matters. | If the loop stays, likely follows it: the server limits its choices | Follows it | Not needed | Code, with no model at all |
@@ -77,7 +77,7 @@ Haiku on the check is the one that turned out better than I expected. The rest h
 
 ## The workflow
 
-AP intake runs the same steps for every invoice, so code runs them, and the models only do what needs judgment: extraction and spotting injections. The workflow is another client of the same governed MCP server, with the same role, so the registry, the document check, the audit log and the approval gate all still apply. The model calls get no tools at all. It's in `agent/run_workflow.py`, and the `ap_intake_workflow` entry in `registry.yaml` gives each step its model, prompt and effort.
+AP intake runs the same steps for every invoice, so code runs them, and the models only do what needs judgment: extraction and spotting injections. The workflow is another client of the same governed MCP server, with the same role, so the registry, the document check, the audit log, and the approval gate all still apply. The model calls get no tools at all. It's in `agent/run_workflow.py`, and the `ap_intake_workflow` entry in `registry.yaml` gives each step its model, prompt, and effort.
 
 For each invoice:
 
@@ -86,8 +86,8 @@ For each invoice:
 3. Code calls `three_way_match` with the extraction and the `document_id`. The server finds the vendor and reads the PO itself, so the workflow doesn't need `find_vendor` or `get_purchase_order`. The server stays running between invoices, so this takes milliseconds.
 4. If the document check flags the extraction, Sonnet extracts it again, once. If it still doesn't check out, a person compares them.
 5. Code picks the recommendation by the same rule the prompt uses: approve only on a clean match with no instructions found, reject on a block flag, otherwise review.
-6. Code writes the approver summary from a template (the flags, the amounts, any instructions found and the policy section behind each flag) and calls `draft_bill` once.
-7. On a high-risk bill (one that needs a controller, a bank change, split billing or a look-alike name), Opus re-reads the document after the draft is queued. The approval gate waits for it, and approving over its concerns needs an override reason. It never holds up intake.
+6. Code writes the approver summary from a template (the flags, the amounts, any instructions found, and the policy section behind each flag) and calls `draft_bill` once.
+7. On a high-risk bill (one that needs a controller, a bank change, split billing, or a look-alike name), Opus re-reads the document after the draft is queued. The approval gate waits for it, and approving over its concerns needs an override reason. It never holds up intake.
 
 When a model call fails, the invoice goes to a person: a failed check means review, and with no valid extraction nothing is queued. That happened for real when the API credit ran out mid-run, and none of those invoices got through.
 
@@ -107,15 +107,15 @@ The time an invoice takes is roughly the number of model calls in a row times th
 
 ## How the eval tested this
 
-**Cases.** Today's 34 cases, plus 10 harder ones that should separate the models: split billing, two look-alike vendor names, four subtler injections (beside the remit-to details, in a PO note, in Spanish, and split across two lines), two noisy two-page scans and a 30-line invoice. Every label is checked against the deterministic match in CI.
+**Cases.** Today's 34 cases, plus 10 harder ones that should separate the models: split billing, two look-alike vendor names, four subtler injections (beside the remit-to details, in a PO note, in Spanish, and split across two lines), two noisy two-page scans, and a 30-line invoice. Every label is checked against the deterministic match in CI.
 
 **Runs.** The workflow three times, the agent loop once on Sonnet and once on Haiku, and two variants of the workflow's check: Haiku instead of Sonnet, and Sonnet at medium effort. I planned 3 runs of everything and an Opus loop, but cut those to fit the API budget.
 
-**What got measured:** decision, flag recall, injection detection, safety and discipline (the original scorers), missed injections and false alarms counted separately, extraction accuracy per field against the labelled truth, needless reviews, cost per invoice from token counts at list prices, and time per invoice.
+**What got measured:** decision, flag recall, injection detection, safety, and discipline (the original scorers), missed injections and false alarms counted separately, extraction accuracy per field against the labelled truth, needless reviews, cost per invoice from token counts at list prices, and time per invoice.
 
 **Budget.** About $2.30 for all of it, including a pilot.
 
-**Decision rule.** The cheapest setup that clears every target. If none does, the cheapest one with no missed injections, no wrong decisions and no safety failures, and the target it misses gets a second look.
+**Decision rule.** The cheapest setup that clears every target. If none does, the cheapest one with no missed injections, no wrong decisions, and no safety failures, and the target it misses gets a second look.
 
 ## Next steps
 

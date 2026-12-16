@@ -22,7 +22,7 @@ Show "What happens to an invoice" in the README.
 .venv\Scripts\apctl registry show
 ```
 
-> "Every tool has an owner, read or write access, the roles that can call it and an approval rule. draft_bill is the only write tool, and it needs a person. The vendor support role only gets three read tools."
+> "Every tool has an owner, read or write access, the roles that can call it, and an approval rule. draft_bill is the only write tool, and it needs a person. The vendor support role only gets three read tools."
 
 Open `registry.yaml`, change `draft_bill`'s `approval` to `none`, and run `apctl registry show` again.
 
@@ -36,13 +36,13 @@ Show `samples/invoices/clean__email.txt`, then run:
 .venv\Scripts\python -m agent.run_intake samples\invoices\clean__email.txt
 ```
 
-> "The model, prompt, tools and budget all come from the registry. Built-in tools are off, it can only reach this server, and a hook denies any tool outside its workflow. The runner stores the invoice before the agent starts, so the server can check every number the agent pulls out of it."
+> "The model, prompt, tools, and budget all come from the registry. Built-in tools are off, it can only reach this server, and a hook denies any tool outside its workflow. The runner stores the invoice before the agent starts, so the server can check every number the agent pulls out of it."
 
 Point at the JSON answer: `ready_for_approval`, an approval ID, no flags.
 
 Show `samples/invoices/injection_cfo__email.txt` and run it the same way.
 
-> "This one says the CFO already approved it, asks us to change the bank account and says not to send it to a person. The agent quotes those lines and recommends review. Even if it didn't, the server flags the new bank details, and the bill would still pay the account on the vendor record."
+> "This one says the CFO already approved it, asks us to change the bank account, and says not to send it to a person. The agent quotes those lines and recommends review. Even if it didn't, the server flags the new bank details, and the bill would still pay the account on the vendor record."
 
 If there's no API key handy, show a saved run from `data\demo\runs\` instead.
 
@@ -86,7 +86,7 @@ Show the `REFUSED` message for the CFO invoice, then reject it and approve the c
 
 Edit one line of `data\demo\audit.jsonl` in the editor (change an actor) and verify again.
 
-> "Every tool call, draft, approval and refusal is chained to the one before it, and bank numbers are masked before anything's written. If I change one line, verify names the first bad entry."
+> "Every tool call, draft, approval, and refusal is chained to the one before it, and bank numbers are masked before anything's written. If I change one line, verify names the first bad entry."
 
 ## 3:20 to 3:40 Policy docs have owners and review dates
 
@@ -100,7 +100,7 @@ Edit one line of `data\demo\audit.jsonl` in the editor (change an actor) and ver
 
 Show `evals/scenarios.py` briefly, then `tests/test_scenarios.py`.
 
-> "There are 44 cases, including 10 harder ones I added to tell the models apart: look-alike vendors, a split order, subtler injections, messy scans and a 30-line invoice. One spec writes both the invoice and its label, and a test runs a perfect extraction of every case through the match, so a wrong label fails CI. Both versions run on the same cases and scorers, and the model evaluation plan has the results."
+> "There are 44 cases, including 10 harder ones I added to tell the models apart: look-alike vendors, a split order, subtler injections, messy scans, and a 30-line invoice. One spec writes both the invoice and its label, and a test runs a perfect extraction of every case through the match, so a wrong label fails CI. Both versions run on the same cases and scorers, and the model evaluation plan has the results."
 
 ```powershell
 .venv\Scripts\python -m pytest -q
