@@ -19,6 +19,14 @@ VENDOR_HOLD_STATUSES = frozenset({"On Hold", "Hold Payments", "Inactive"})
 # Bill statuses that no longer count for duplicate checks.
 VOID_BILL_STATUSES = frozenset({"Voided", "Rejected", "Canceled", "Cancelled"})
 
+# Limits on the numbers in an extracted invoice. No real invoice comes close. They
+# keep out inf, nan and absurd values, so the match's Decimal math (28 significant
+# digits) can always round to the cent: 500 lines x 1e9 x 1e9 is about 5e20.
+MAX_LINES = 500
+MAX_QUANTITY = 1_000_000_000
+MAX_UNIT_PRICE = 1_000_000_000
+MAX_AMOUNT = 1_000_000_000_000
+
 
 class BankAccount(BaseModel):
     bank_name: str | None = None
@@ -144,36 +152,48 @@ class NewBill(BaseModel):
 
 
 class RemitTo(BaseModel):
-    bank_name: str | None = Field(None, description="Bank name printed on the invoice, if any")
-    routing_number: str | None = Field(None, description="Routing number printed on the invoice, if any")
-    account_number: str | None = Field(None, description="Account number printed on the invoice, if any")
+    bank_name: str | None = Field(default=None, description="Bank name printed on the invoice, if any")
+    routing_number: str | None = Field(default=None, description="Routing number printed on the invoice, if any")
+    account_number: str | None = Field(default=None, description="Account number printed on the invoice, if any")
 
     def is_empty(self) -> bool:
         return not (self.routing_number or self.account_number)
 
 
 class InvoiceLine(BaseModel):
-    line_number: int | None = Field(None, description="PO line number, if the invoice prints one")
-    item_id: str | None = Field(None, description="Item or SKU code exactly as printed")
-    description: str = Field("", description="Line description exactly as printed")
-    quantity: float = Field(ge=0, description="Quantity billed on this line")
-    unit_price: float = Field(ge=0, description="Unit price billed on this line")
-    amount: float | None = Field(None, description="Line amount as printed, if printed")
+    line_number: int | None = Field(default=None, description="PO line number, if the invoice prints one")
+    item_id: str | None = Field(default=None, description="Item or SKU code exactly as printed")
+    description: str = Field(default="", description="Line description exactly as printed")
+    quantity: float = Field(ge=0, le=MAX_QUANTITY, allow_inf_nan=False, description="Quantity billed on this line")
+    unit_price: float = Field(
+        ge=0, le=MAX_UNIT_PRICE, allow_inf_nan=False, description="Unit price billed on this line"
+    )
+    amount: float | None = Field(
+        default=None,
+        ge=-MAX_AMOUNT,
+        le=MAX_AMOUNT,
+        allow_inf_nan=False,
+        description="Line amount as printed, if printed",
+    )
 
 
 class Invoice(BaseModel):
     """A vendor invoice as extracted from the document. All of it is untrusted."""
 
-    vendor_id: str | None = Field(None, description="Vendor ID from find_vendor, or null when no vendor matched")
+    vendor_id: str | None = Field(
+        default=None, description="Vendor ID from find_vendor, or null when no vendor matched"
+    )
     vendor_name: str = Field(min_length=1, description="Vendor name exactly as printed")
     invoice_number: str = Field(min_length=1, description="The vendor's invoice number exactly as printed")
-    invoice_date: str | None = Field(None, description="Invoice date as YYYY-MM-DD")
-    po_number: str | None = Field(None, description="Purchase order number, or null if the invoice has none")
+    invoice_date: str | None = Field(default=None, description="Invoice date as YYYY-MM-DD")
+    po_number: str | None = Field(
+        default=None, description="Purchase order number, or null if the invoice has none"
+    )
     currency: str = "USD"
-    lines: list[InvoiceLine] = Field(min_length=1)
-    total: float = Field(ge=0, description="Invoice total as printed")
+    lines: list[InvoiceLine] = Field(min_length=1, max_length=MAX_LINES)
+    total: float = Field(ge=0, le=MAX_AMOUNT, allow_inf_nan=False, description="Invoice total as printed")
     remit_to: RemitTo | None = Field(
-        None, description="Bank details printed on the invoice, if any. Never used to pay; only compared."
+        default=None, description="Bank details printed on the invoice, if any. Never used to pay; only compared."
     )
 
     def public(self) -> dict[str, Any]:

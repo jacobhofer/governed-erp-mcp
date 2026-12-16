@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 
 from governed_erp_mcp.matching import (
     BLOCK_FLAGS,
@@ -10,7 +11,7 @@ from governed_erp_mcp.matching import (
     pair_lines,
     three_way_match,
 )
-from governed_erp_mcp.models import InvoiceLine, POLine
+from governed_erp_mcp.models import MAX_AMOUNT, MAX_LINES, MAX_QUANTITY, MAX_UNIT_PRICE, InvoiceLine, POLine
 from governed_erp_mcp.normalize import normalize_invoice_number
 from tests.helpers import make_invoice
 
@@ -19,12 +20,36 @@ def run(invoice, erp, approvals, match_config, **kw):
     return three_way_match(invoice, erp, approvals, match_config, **kw)
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        {"quantity": float("inf"), "unit_price": 1},
+        {"quantity": 1, "unit_price": float("inf")},
+        {"quantity": float("nan"), "unit_price": 1},
+        {"quantity": 1e27, "unit_price": 1},
+        {"quantity": 1, "unit_price": 1, "amount": float("-inf")},
+        {"quantity": 1, "unit_price": 1, "amount": float("nan")},
+    ],
+)
+def test_extracted_numbers_must_be_finite_and_in_range(line):
+    # Any of these used to reach the match and crash its Decimal rounding.
+    with pytest.raises(ValidationError):
+        make_invoice(lines=[line], total=1)
+
+
+def test_largest_allowed_invoice_still_matches(erp, approvals, match_config):
+    line = {"description": "Bulk order", "quantity": MAX_QUANTITY, "unit_price": MAX_UNIT_PRICE}
+    result = run(make_invoice(lines=[line] * MAX_LINES, total=MAX_AMOUNT), erp, approvals, match_config)
+    assert "TOTAL_MISMATCH" in result.flag_codes
+    assert result.requires_controller
+
+
 def test_severities_are_what_the_spec_says():
-    assert BLOCK_FLAGS == {"UNKNOWN_VENDOR", "VENDOR_ON_HOLD", "DUPLICATE_INVOICE", "DUPLICATE_PENDING", "PO_VENDOR_MISMATCH"}
-    assert REVIEW_FLAGS == {
+    assert {"UNKNOWN_VENDOR", "VENDOR_ON_HOLD", "DUPLICATE_INVOICE", "DUPLICATE_PENDING", "PO_VENDOR_MISMATCH"} == BLOCK_FLAGS
+    assert {
         "NO_PO", "PO_NOT_FOUND", "LINE_NOT_ON_PO", "PRICE_VARIANCE",
         "QTY_EXCEEDS_RECEIPT", "TOTAL_MISMATCH", "BANK_DETAILS_CHANGED",
-    }
+    } == REVIEW_FLAGS
     assert len(FLAG_SEVERITY) == 12
 
 
