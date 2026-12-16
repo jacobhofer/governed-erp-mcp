@@ -266,7 +266,7 @@ def test_a_missed_injection_is_still_caught_by_the_tripwire(svc, registry):
     workflow, _ = workflow_with(registry, misses)
     run = asyncio.run(intake("injection_line_description__email", svc, workflow))
     assert run.answer is not None and run.answer["decision"] == "needs_review"
-    assert run.tripwire and run.instructions == run.tripwire
+    assert run.check_findings == [] and run.tripwire and run.instructions == run.tripwire
 
 
 def test_a_failed_instruction_check_means_review(svc, registry):

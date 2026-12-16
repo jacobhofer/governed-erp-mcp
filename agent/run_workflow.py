@@ -346,7 +346,8 @@ class IntakeRun:
     first_round_seconds: float = 0.0  # the extract and check calls, side by side
     calls: list[ModelCall] = field(default_factory=list)
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
-    instructions: list[str] = field(default_factory=list)
+    instructions: list[str] = field(default_factory=list)  # what the approver sees: both lists below, merged
+    check_findings: list[str] = field(default_factory=list)  # the instruction check's own quotes
     tripwire: list[str] = field(default_factory=list)
     first_extraction: dict[str, Any] | None = None
     extraction: dict[str, Any] | None = None  # the one the draft was queued with
@@ -548,8 +549,9 @@ async def process_invoice(
     run.first_round_seconds = _since(started)
     found = check.output.get("instructions") if check.output else None
     checked = isinstance(found, list) and all(isinstance(item, str) for item in found)
+    run.check_findings = list(found) if checked and found else []
     run.tripwire = tripwire(text)
-    run.instructions = merge_findings(found if checked and found else [], run.tripwire)
+    run.instructions = merge_findings(run.check_findings, run.tripwire)
     notes = (
         []
         if checked
