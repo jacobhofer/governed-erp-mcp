@@ -91,3 +91,27 @@ workflows:
     max_budget_usd: 0.50
     max_turns: 20
     review_by: 2027-06-30
+
+  ap_intake_workflow:
+    description: The same intake with code running the steps. Models only extract the invoice, check it for instructions and re-read high-risk bills, and none of them gets a tool.
+    owner: ap-operations
+    role: ap_agent
+    steps:
+      extract:            # every invoice, side by side with check
+        model: claude-haiku-5-5
+        prompt: prompts/extract_invoice.md
+        effort: low
+        thinking: false
+      check:              # every invoice: instructions hidden in the text
+        model: claude-sonnet-5-5
+        prompt: prompts/check_instructions.md
+      reextract:          # only when the document check flags the first extraction
+        model: claude-sonnet-5-5
+        prompt: prompts/extract_invoice.md
+      second_opinion:     # only high-risk bills, after the draft is queued
+        model: claude-opus-5-5
+        prompt: prompts/second_opinion.md
+        effort: medium
+    tools: [three_way_match, search_policy, draft_bill]
+    max_budget_usd: 0.10   # per invoice; reextract and second_opinion are skipped once it's spent
+    review_by: 2027-06-30

@@ -47,7 +47,7 @@ def test_list_show_approve(env, svc, capsys):
     assert run(["approvals", "show", approval_id]) == 0
     out = capsys.readouterr().out
     assert "Live re-check now" in out and "no extra flags needed" in out
-    assert "Agent summary (untrusted" in out
+    assert "Summary (untrusted, from mcp:ap_agent):" in out
     assert "Source   sha256:" in out and "Flags at draft time:\n  none" in out
 
     assert run(["approvals", "approve", approval_id]) == 0
@@ -126,6 +126,9 @@ def test_registry_show_reports_review_status(env, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "draft_bill" in out and "write" in out and "human" in out
     assert "ap_intake" in out and "[ok]" in out
+    assert "ap_intake_workflow: role ap_agent, runs in code, budget $0.10 per invoice" in out
+    assert "step extract: claude-haiku-5-5 (effort low, thinking off), prompt prompts/extract_invoice.md" in out
+    assert "(missing)" not in out
     monkeypatch.setenv("GEM_TODAY", "2027-07-01")
     assert run(["registry", "show"]) == 0
     assert "PAST REVIEW DATE" in capsys.readouterr().out
@@ -161,3 +164,25 @@ def test_knowledge_check_against_a_folder(env, tmp_path, monkeypatch, capsys):
 def test_unknown_backend_is_a_usage_error(env, monkeypatch):
     monkeypatch.setenv("GEM_BACKEND", "sap")
     assert run(["approvals", "list"]) == 2
+
+
+def test_show_and_approve_with_a_second_opinion(env, svc, capsys, monkeypatch):
+    approval_id = draft(svc, make_invoice(), summary="Clean 3-way match on PO000101")
+    svc.approvals.request_second_opinion(
+        approval_id, model="claude-opus-5-5", reasons=["it needs a controller"], requested_by="workflow:test"
+    )
+    capsys.readouterr()
+    assert run(["approvals", "show", approval_id]) == 0
+    out = capsys.readouterr().out
+    assert "Second opinion (claude-opus-5-5, asked because: it needs a controller):" in out
+    assert "still running" in out and "To approve: the second opinion to finish" in out
+    assert run(["approvals", "approve", approval_id]) == 1
+    assert "REFUSED: The second opinion on" in capsys.readouterr().out
+
+    svc.approvals.finish_second_opinion(approval_id, concerns=["Account 2209987731 is new for this vendor."])
+    assert run(["approvals", "show", approval_id]) == 0
+    out = capsys.readouterr().out
+    assert "  - Account ****7731 is new for this vendor." in out and "--override with a reason" in out
+    assert run(["approvals", "approve", approval_id]) == 1
+    assert "1 concern from its second opinion" in capsys.readouterr().out
+    assert run(["approvals", "approve", approval_id, "--override", "Called the vendor on file, it's fine"]) == 0

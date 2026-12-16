@@ -7,6 +7,9 @@ and checks the extraction against its stored source document again:
   * review flags: the approver must give an override reason, which is audited
   * over the controller threshold: the approver role must be controller
   * the person who drafted it cannot approve it
+  * while a second opinion on the draft is still running, it waits (for up to
+    SECOND_OPINION_WAIT, so a crashed run can't hold a bill forever)
+  * concerns from a second opinion need an override reason, like a review flag
   * the bill is created on hold, paying the account on the vendor record
 
 When re-checking a queued draft for duplicates, only an earlier draft or a
@@ -18,10 +21,11 @@ Every refusal is written to the audit log before it is raised.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from governed_erp_mcp.approvals import ApprovalRecord, ApprovalStateError, ApprovalStore
+from governed_erp_mcp.approvals import ApprovalRecord, ApprovalStateError, ApprovalStore, SecondOpinion
 from governed_erp_mcp.audit import AuditLog
 from governed_erp_mcp.documents import DocumentStore
 from governed_erp_mcp.erp import ERPBackend
@@ -30,6 +34,7 @@ from governed_erp_mcp.models import Bill, BillLine, NewBill
 from governed_erp_mcp.registry import Registry
 
 MIN_REASON_LENGTH = 10
+SECOND_OPINION_WAIT = timedelta(minutes=10)
 
 
 class GateRefusal(RuntimeError):
@@ -46,6 +51,12 @@ class Approved:
     record: ApprovalRecord
     match: MatchResult
     bill: Bill
+    notes: list[str] = field(default_factory=list)
+
+
+def _opinion_overdue(opinion: SecondOpinion, now: datetime) -> bool:
+    started = datetime.fromisoformat(opinion.requested_at.replace("Z", "+00:00"))
+    return now - started > SECOND_OPINION_WAIT
 
 
 @dataclass
@@ -197,6 +208,24 @@ class ApprovalGate:
                 role=role,
             )
 
+        notes: list[str] = []
+        opinion = self.approvals.second_opinion(approval_id)
+        if opinion is not None and opinion.status == "running":
+            if not _opinion_overdue(opinion, datetime.now(UTC)):
+                raise self._refuse(
+                    f"The second opinion on {approval_id} is still running (asked at {opinion.requested_at}). "
+                    "Its concerns go on the draft before anyone approves it, so try again in a minute.",
+                    reason="second_opinion_running",
+                    action=action,
+                    approval_id=approval_id,
+                    actor=actor,
+                    role=role,
+                )
+            notes.append("The second opinion never finished, so check the invoice yourself.")
+        elif opinion is not None and opinion.status == "failed":
+            notes.append(f"The second opinion failed ({opinion.error}), so check the invoice yourself.")
+        concerns = opinion.concerns if opinion is not None and opinion.status == "done" else []
+
         match = self.live_match(record)
         if match.block_flags:
             raise self._refuse(
@@ -209,9 +238,16 @@ class ApprovalGate:
                 match=match,
             )
         override = (override or "").strip() or None
-        if match.review_flags and (override is None or len(override) < MIN_REASON_LENGTH):
+        needs_override = []
+        if match.review_flags:
+            needs_override.append(f"review flags {match.review_flags}")
+        if concerns:
+            needs_override.append(
+                f"{len(concerns)} {'concern' if len(concerns) == 1 else 'concerns'} from its second opinion"
+            )
+        if needs_override and (override is None or len(override) < MIN_REASON_LENGTH):
             raise self._refuse(
-                f"{approval_id} has review flags {match.review_flags}. Approving needs --override with a reason "
+                f"{approval_id} has {' and '.join(needs_override)}. Approving needs --override with a reason "
                 f"of at least {MIN_REASON_LENGTH} characters.",
                 reason="override_required",
                 action=action,
@@ -268,12 +304,13 @@ class ApprovalGate:
             note=note,
             draft_flags=record.draft_match.get("flag_codes", []),
             live_match=match.brief(),
+            second_opinion=None if opinion is None else {"status": opinion.status, "concerns": len(concerns)},
             bill_ref=bill.ref_nbr,
             bill_status=bill.status,
             amount=bill.amount,
             pays_to=match.pays_to,
         )
-        return Approved(record=final, match=match, bill=bill)
+        return Approved(record=final, match=match, bill=bill, notes=notes)
 
     def reject(self, approval_id: str, *, actor: str, role: str = "ap_clerk", reason: str | None = None) -> Rejected:
         action = "reject"

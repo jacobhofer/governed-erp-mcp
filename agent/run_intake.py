@@ -94,13 +94,16 @@ def make_registry_guard(allowed: set[str], workflow: str = WORKFLOW) -> Callable
     return guard
 
 
-def server_env(settings: Settings, registry: Registry, backend: str) -> dict[str, str]:
+def server_env(
+    settings: Settings, registry: Registry, backend: str, *, actor: str = f"agent:{WORKFLOW}"
+) -> dict[str, str]:
+    """The governed server's settings: the same data, registry and policy docs as this runner."""
     env = {
         "GEM_DATA_DIR": str(settings.data_dir),
         "GEM_BACKEND": backend,
         "GEM_REGISTRY": str(registry.path),
         "GEM_KNOWLEDGE_DIR": str(settings.knowledge_dir),
-        "GEM_ACTOR": f"agent:{WORKFLOW}",
+        "GEM_ACTOR": actor,
     }
     if settings.today_override:
         env["GEM_TODAY"] = settings.today_override.isoformat()

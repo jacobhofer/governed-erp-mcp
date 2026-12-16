@@ -154,11 +154,18 @@ def cmd_approvals_show(args: argparse.Namespace) -> int:
             print(f"{args.approval_id} was not found.")
             return 1
         live = gate.live_match(record) if record.status == "pending" else None
+        opinion = gate.approvals.second_opinion(record.approval_id)
     finally:
         erp.close()
 
     if args.json:
-        _print_json({"approval": record.public(), "live_match": live.model_dump() if live else None})
+        _print_json(
+            {
+                "approval": record.public(),
+                "live_match": live.model_dump() if live else None,
+                "second_opinion": opinion.model_dump() if opinion else None,
+            }
+        )
         return 0
 
     inv = record.invoice
@@ -169,7 +176,7 @@ def cmd_approvals_show(args: argparse.Namespace) -> int:
     print(f"Source   {record.document_id or 'no document given'}")
     print(f"Amount   {record.amount:,.2f} {inv.currency}")
     print()
-    print("Agent summary (untrusted, written by the agent):")
+    print(f"Summary (untrusted, from {record.created_by}):")
     for line in record.summary.splitlines() or [""]:
         print(f"  {mask(line)}")
     print()
@@ -190,6 +197,16 @@ def cmd_approvals_show(args: argparse.Namespace) -> int:
         print(f"  [{flag['severity']}] {flag['code']}: {flag['message']}")
     if not draft_flags:
         print("  none")
+    if opinion is not None:
+        print(f"\nSecond opinion ({opinion.model}, asked because: {'; '.join(opinion.reasons)}):")
+        if opinion.status == "running":
+            print(f"  still running, asked at {opinion.requested_at}. Approval waits for it.")
+        elif opinion.status == "failed":
+            print(f"  failed: {opinion.error}")
+        for concern in opinion.concerns:
+            print(f"  - {mask(concern)}")
+        if opinion.status == "done" and not opinion.concerns:
+            print("  no concerns")
     if live is None:  # only pending drafts get a live re-check
         print(f"\nDecided {record.decided_at} by {record.decided_by} as {record.decided_role}")
         if record.override_reason:
@@ -210,7 +227,9 @@ def cmd_approvals_show(args: argparse.Namespace) -> int:
     if live.block_flags:
         needs.append("cannot be approved (block flags); reject it")
     else:
-        if live.review_flags:
+        if opinion is not None and opinion.status == "running":
+            needs.append("the second opinion to finish")
+        if live.review_flags or (opinion is not None and opinion.concerns):
             needs.append("--override with a reason")
         if live.requires_controller:
             needs.append("--role controller")
@@ -236,6 +255,8 @@ def cmd_approvals_approve(args: argparse.Namespace) -> int:
     print(f"Pays to: {result.match.pays_to}")
     if result.record.override_reason:
         print(f"Override reason recorded in the audit log: {result.record.override_reason}")
+    for note in result.notes:
+        print(f"Note: {note}")
     return 0
 
 
@@ -360,12 +381,25 @@ def cmd_registry_show(args: argparse.Namespace) -> int:
     print(f"\nWorkflows (today is {today.isoformat()}):")
     for wf in registry.workflows.values():
         status = "PAST REVIEW DATE" if wf.past_review(today) else "ok"
-        prompt = registry.prompt_path(wf)
-        print(
-            f"  {wf.name}: role {wf.role}, model {wf.model}, budget ${wf.max_budget_usd:.2f}, max turns {wf.max_turns}"
-        )
+        if wf.runs_in_code:
+            print(f"  {wf.name}: role {wf.role}, runs in code, budget ${wf.max_budget_usd:.2f} per invoice")
+        else:
+            print(
+                f"  {wf.name}: role {wf.role}, model {wf.model}, budget ${wf.max_budget_usd:.2f}, "
+                f"max turns {wf.max_turns}"
+            )
         print(f"    owner {wf.owner}, review by {wf.review_by.isoformat()} [{status}]")
-        print(f"    prompt {wf.prompt}{'' if prompt.exists() else ' (missing)'}")
+        if wf.runs_in_code:
+            for name, step in wf.steps.items():
+                extras = [f"effort {step.effort}"] if step.effort else []
+                if not step.thinking:
+                    extras.append("thinking off")
+                extra = f" ({', '.join(extras)})" if extras else ""
+                missing = "" if registry.prompt_path(step).exists() else " (missing)"
+                print(f"    step {name}: {step.model}{extra}, prompt {step.prompt}{missing}")
+        else:
+            missing = "" if registry.prompt_path(wf).exists() else " (missing)"
+            print(f"    prompt {wf.prompt}{missing}")
         print(f"    tools {', '.join(wf.tools)}")
     return 0
 

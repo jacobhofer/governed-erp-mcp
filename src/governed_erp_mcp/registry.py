@@ -7,6 +7,9 @@ role. The loader refuses a registry that:
   * gives a tool to a role that is not defined
   * has a workflow that uses a tool its role is not allowed to call
   * lets an MCP role double as a human approver role
+
+A workflow is either an agent loop (one model with a prompt and the tools) or a
+workflow that code runs (steps, each one model call with its own prompt and no tools).
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 
 class RegistryError(ValueError):
@@ -48,17 +51,43 @@ class Controls(BaseModel):
     controller_threshold_usd: float = Field(default=5000.0, gt=0)
 
 
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
+
+class StepSpec(BaseModel):
+    """One model call in a workflow that code runs. The model gets no tools."""
+
+    model: str = Field(min_length=1)
+    prompt: str = Field(min_length=1)
+    effort: Effort | None = None
+    thinking: bool = True
+    max_tokens: int = Field(default=4000, gt=0)
+
+
 class WorkflowSpec(BaseModel):
     name: str
     description: str = ""
     owner: str = Field(min_length=1)
     role: str
-    model: str = Field(min_length=1)
-    prompt: str
+    model: str | None = Field(default=None, min_length=1)  # an agent loop's model
+    prompt: str | None = Field(default=None, min_length=1)  # an agent loop's system prompt
+    steps: dict[str, StepSpec] = Field(default_factory=dict)  # a workflow that code runs
     tools: list[str] = Field(min_length=1)
     max_budget_usd: float = Field(gt=0)
     max_turns: int = Field(default=20, gt=0)
     review_by: date
+
+    @model_validator(mode="after")
+    def _agent_or_steps(self) -> WorkflowSpec:
+        if self.steps and (self.model is not None or self.prompt is not None):
+            raise ValueError("a workflow with steps sets the model and prompt on each step, not on the workflow")
+        if not self.steps and (self.model is None or self.prompt is None):
+            raise ValueError("an agent workflow needs a model and a prompt; a workflow that code runs needs steps")
+        return self
+
+    @property
+    def runs_in_code(self) -> bool:
+        return bool(self.steps)
 
     def past_review(self, today: date) -> bool:
         return today > self.review_by
@@ -92,8 +121,11 @@ class Registry(BaseModel):
             raise RegistryError(f"Unknown workflow {name!r}")
         return self.workflows[name]
 
-    def prompt_path(self, workflow: WorkflowSpec) -> Path:
-        return (self.base_dir / workflow.prompt).resolve()
+    def prompt_path(self, item: WorkflowSpec | StepSpec) -> Path:
+        """The prompt file of an agent workflow, or of one step of a workflow that code runs."""
+        if item.prompt is None:
+            raise RegistryError("This workflow runs in code, so each of its steps has its own prompt.")
+        return (self.base_dir / item.prompt).resolve()
 
 
 def _named(section: Any, label: str, problems: list[str]) -> dict[str, dict[str, Any]]:
@@ -119,7 +151,7 @@ def _parse(model: type[BaseModel], data: dict[str, Any], where: str, problems: l
     except ValidationError as exc:
         for err in exc.errors():
             loc = ".".join(str(part) for part in err["loc"])
-            problems.append(f"{where}.{loc}: {err['msg']}")
+            problems.append(f"{where}.{loc}: {err['msg']}" if loc else f"{where}: {err['msg']}")
         return None
 
 

@@ -11,6 +11,10 @@ second line of defense.
 Bank numbers printed on an invoice are stored as the last 4 digits plus a keyed
 hash (see sealing.py), never in full. Each draft also keeps the ID of the source
 document it was extracted from, so approval can check the extraction again.
+
+A high-risk draft can get a second opinion: the intake workflow asks a model to
+re-read the invoice after the draft is queued and records its concerns here. The
+approval gate waits for it, and approving over its concerns needs an override.
 """
 
 from __future__ import annotations
@@ -59,6 +63,17 @@ CREATE TABLE IF NOT EXISTS approval (
     bill_ref             TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_approval_dupe ON approval (vendor_id, invoice_number_norm, status);
+CREATE TABLE IF NOT EXISTS second_opinion (
+    approval_id    TEXT PRIMARY KEY REFERENCES approval (approval_id),
+    status         TEXT NOT NULL CHECK (status IN ('running', 'done', 'failed')),
+    model          TEXT NOT NULL,
+    reasons_json   TEXT NOT NULL,
+    concerns_json  TEXT NOT NULL DEFAULT '[]',
+    error          TEXT,
+    requested_at   TEXT NOT NULL,
+    requested_by   TEXT NOT NULL,
+    finished_at    TEXT
+);
 """
 
 # Columns added after the first release, so an existing queue gets them on open.
@@ -70,6 +85,20 @@ _ADDED_COLUMNS = {
 
 class ApprovalStateError(RuntimeError):
     """The approval is missing or no longer pending."""
+
+
+class SecondOpinion(BaseModel):
+    """A model's re-read of a high-risk draft, for the person who decides it."""
+
+    approval_id: str
+    status: Literal["running", "done", "failed"]
+    model: str
+    reasons: list[str]
+    concerns: list[str] = Field(default_factory=list)
+    error: str | None = None
+    requested_at: str
+    requested_by: str
+    finished_at: str | None = None
 
 
 class ApprovalRecord(BaseModel):
@@ -117,6 +146,20 @@ class ApprovalRecord(BaseModel):
                 "bill_ref": self.bill_ref,
             }
         )
+
+
+def _opinion(row: sqlite3.Row) -> SecondOpinion:
+    return SecondOpinion(
+        approval_id=row["approval_id"],
+        status=row["status"],
+        model=row["model"],
+        reasons=json.loads(row["reasons_json"]),
+        concerns=json.loads(row["concerns_json"]),
+        error=row["error"],
+        requested_at=row["requested_at"],
+        requested_by=row["requested_by"],
+        finished_at=row["finished_at"],
+    )
 
 
 def _columns(conn: sqlite3.Connection) -> set[str]:
@@ -336,6 +379,46 @@ class ApprovalStore:
                 (bill_ref, approval_id),
             )
         return self._require(approval_id)
+
+    def request_second_opinion(
+        self, approval_id: str, *, model: str, reasons: list[str], requested_by: str
+    ) -> SecondOpinion:
+        """Record that a model is re-reading this draft. The gate won't approve it until that's done."""
+        approval_id = self._require(approval_id).approval_id
+        with connect(self.db_path) as conn:
+            conn.execute(
+                "INSERT INTO second_opinion (approval_id, status, model, reasons_json, requested_at, requested_by) "
+                "VALUES (?, 'running', ?, ?, ?, ?)",
+                (approval_id, model, json.dumps(reasons), utc_now(), requested_by),
+            )
+        return self._require_opinion(approval_id)
+
+    def finish_second_opinion(
+        self, approval_id: str, *, concerns: list[str] | None = None, error: str | None = None
+    ) -> SecondOpinion:
+        """Record the concerns, or why there are none. Bank numbers in them are masked."""
+        with connect(self.db_path) as conn:
+            cur = conn.execute(
+                "UPDATE second_opinion SET status = ?, concerns_json = ?, error = ?, finished_at = ? "
+                "WHERE UPPER(approval_id) = UPPER(?) AND status = 'running'",
+                ("failed" if error else "done", json.dumps(mask(concerns or [])), error, utc_now(), approval_id),
+            )
+            if cur.rowcount != 1:
+                raise ApprovalStateError(f"{approval_id} has no second opinion running")
+        return self._require_opinion(approval_id)
+
+    def second_opinion(self, approval_id: str) -> SecondOpinion | None:
+        with connect(self.db_path) as conn:
+            row = conn.execute(
+                "SELECT * FROM second_opinion WHERE UPPER(approval_id) = UPPER(?)", (approval_id.strip(),)
+            ).fetchone()
+        return _opinion(row) if row else None
+
+    def _require_opinion(self, approval_id: str) -> SecondOpinion:
+        opinion = self.second_opinion(approval_id)
+        if opinion is None:
+            raise ApprovalStateError(f"{approval_id} has no second opinion")
+        return opinion
 
     def reopen(self, approval_id: str) -> None:
         """Undo a claim when the ERP refused to create the bill."""

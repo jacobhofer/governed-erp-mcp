@@ -139,3 +139,26 @@ def test_registry_and_implementations_agree(services):
 def test_missing_file(tmp_path):
     with pytest.raises(RegistryError, match="not found"):
         load_registry(tmp_path / "nope.yaml")
+
+
+def test_workflow_is_an_agent_or_steps_not_both(raw):
+    both = copy.deepcopy(raw)
+    both["workflows"]["ap_intake_workflow"]["model"] = "claude-sonnet-5-5"
+    with pytest.raises(RegistryError, match="sets the model and prompt on each step"):
+        parse_registry(both, REGISTRY)
+    neither = copy.deepcopy(raw)
+    del neither["workflows"]["ap_intake"]["model"]
+    with pytest.raises(RegistryError, match="an agent workflow needs a model and a prompt"):
+        parse_registry(neither, REGISTRY)
+
+
+def test_step_effort_must_be_a_real_level(raw):
+    bad = copy.deepcopy(raw)
+    bad["workflows"]["ap_intake_workflow"]["steps"]["check"]["effort"] = "turbo"
+    with pytest.raises(RegistryError, match=r"steps\.check\.effort"):
+        parse_registry(bad, REGISTRY)
+
+
+def test_a_workflow_that_runs_in_code_has_no_single_prompt(registry):
+    with pytest.raises(RegistryError, match="each of its steps has its own prompt"):
+        registry.prompt_path(registry.workflow("ap_intake_workflow"))
