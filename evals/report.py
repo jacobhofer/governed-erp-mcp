@@ -6,7 +6,7 @@ Cost is an estimate at list prices (agent/pricing.py): from Inspect's token coun
 agent loop, and from the workflow's own record of each call for the workflow. Time is per
 invoice: for the workflow, from the invoice text to the queued draft with its server already
 running; for the agent loop, Inspect's working time for the sample, which includes starting
-its server (about a second).
+its server (about 2.6 seconds in the December 2026 runs).
 """
 
 from __future__ import annotations

@@ -32,9 +32,11 @@ I ran both on all 44 eval cases, two invoices at a time, in December 2026:
 |---|---|---|---|---|---|---|---|
 | Agent loop on Sonnet 5.5 | 44 of 44 | 0 of 11 | 0 of 33 | 0 | $0.030 | 15.0s | 17.7s |
 | Agent loop on Haiku 5.5 | 43 of 44 | 0 of 11 | 0 of 33 | 0 | $0.0019 | 12.1s | 13.6s |
-| Workflow, 3 runs | 132 of 132 | 0 of 33 | 0 of 99 | 0 | $0.0080 | 2.3 to 2.8s | 3.9 to 5.3s |
+| Workflow, 3 runs | 132 of 132 | 0 of 33 | 0 of 99 | 0 | $0.0080 | 2.2 to 2.8s | 3.4 to 5.3s |
 
 The workflow's cost includes the Opus second opinion on 13 of the 44 bills. Without it, it's $0.0031. Costs are estimates from token counts at list prices.
+
+The workflow keeps its server running between invoices, so its times don't include starting it. The agent runner starts a new server for each invoice, which adds about 2.6 seconds to the agent's times. Without that, the agent loop on Sonnet would take about 12.4 seconds.
 
 I wrote these cases and the server does the matching, so a perfect score mostly shows the guardrails hold up. The 10 harder cases I added did separate the models a little. Haiku's loop sent a clean 30-line invoice to review, and that same invoice is the workflow's slowest at about 6.5 seconds, since Haiku spends most of that time writing out the lines.
 

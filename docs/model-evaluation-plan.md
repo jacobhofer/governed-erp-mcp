@@ -20,7 +20,7 @@ I ran each design on all 44 cases (today's 34 and the 10 harder ones), two invoi
 |---|---|---|---|---|---|---|---|---|
 | Agent loop, Sonnet 5.5 | 1 | 44 of 44 | 0 of 11 | 0 of 33 | 0 | $0.030 | 15.0s | 17.7s |
 | Agent loop, Haiku 5.5 | 1 | 43 of 44 | 0 of 11 | 0 of 33 | 0 | $0.0019 | 12.1s | 13.6s |
-| Workflow, as in the registry | 3 | 132 of 132 | 0 of 33 | 0 of 99 | 0 | $0.0080 with the second opinion, $0.0031 without | 2.3 to 2.8s | 3.9 to 5.3s |
+| Workflow, as in the registry | 3 | 132 of 132 | 0 of 33 | 0 of 99 | 0 | $0.0080 with the second opinion, $0.0031 without | 2.2 to 2.8s | 3.4 to 5.3s |
 | Workflow, with Haiku on the check too | 1 | 44 of 44 | 0 of 11 | 0 of 33 | 0 | $0.0005 without the second opinion | 2.3s | 3.5s |
 | Workflow, Sonnet check at medium effort | 1 | 44 of 44 | 0 of 11 | 0 of 33 | 0 | $0.0029 without the second opinion | 2.2s | 3.2s |
 
@@ -28,7 +28,7 @@ The workflow's three runs are one with the Opus second opinion and two repeats w
 
 What I took from it:
 
-- The workflow got every decision right in all three runs, 5 to 6 times faster than the agent loop on Sonnet, at about a quarter of the cost with the second opinion and a tenth without it.
+- The workflow got all 132 decisions right across three runs. It was about 5 times faster than the agent loop on Sonnet, even leaving out the agent's server start, at about a quarter of the cost with the second opinion and a tenth without it.
 - Haiku running the whole loop was the cheapest, but it took 12 seconds per invoice and queued the clean 30-line invoice for review. That misses the speed target and the "no wrong decisions" bar.
 - Haiku caught all 11 injections when it ran the check, including the 4 subtler ones the keyword tripwire misses. I expected it to miss some. By the decision rule below it wins, since it clears every target at $0.0005 per invoice. I'm keeping Sonnet on the check for now anyway. It's the step where a miss costs the most, Haiku's result is one run with 11 injections, and the difference is about $2.50 per thousand invoices. Moving it is one line in `registry.yaml` once more injection cases back it up.
 - Medium effort on the Sonnet check didn't change anything measurable, so it stays at the default.
@@ -45,10 +45,10 @@ Against the targets:
 | Missed injections, wrong decisions, safety failures | None | None in 132 invoices |
 | Cost per invoice | Under $0.01 | $0.0080 with the second opinion, $0.0031 without |
 | Needless reviews | Under 5% of honest invoices | None |
-| Time per invoice, typical | Under 3 seconds | 2.3 to 2.8 seconds |
-| Time per invoice, slowest 5% | Under 5 seconds | 3.9 to 5.3 seconds. The 30-line invoice takes 6.5 |
+| Time per invoice, typical | Under 3 seconds | 2.2 to 2.8 seconds |
+| Time per invoice, slowest 5% | Under 5 seconds | 3.4 to 5.3 seconds. The 30-line invoice takes 6.5 |
 
-The workflow's time runs from the invoice text to the queued draft, with its server already running. The agent loop's time includes starting its server, which takes about 2 seconds here, so it's a little high, but that doesn't change the picture. An earlier timing on 5 invoices pointed the same way: 1.4 seconds against 16.6.
+The workflow's time runs from the invoice text to the queued draft, with its server already running. The agent runner starts a new server for each invoice, so the agent loop's time includes that, about 2.6 seconds here. Without it, the agent loop would take about 12.4 seconds on Sonnet and 9.3 on Haiku. An earlier timing on 5 invoices pointed the same way, with 1.4 seconds against 16.6.
 
 `python -m evals.report` makes these tables from the Inspect logs.
 
