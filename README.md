@@ -269,6 +269,8 @@ This was one run of all 34 cases in December 2026, with the server checking ever
 
 I wrote these cases and the server does the matching, so a perfect score mostly shows the guardrails hold up with this model. It doesn't show the agent can handle messier invoices. The next step would be harder cases, starting with poor OCR and vendors with similar names.
 
+[docs/model-evaluation-plan.md](docs/model-evaluation-plan.md) plans that next step: which model should do each part of intake, what I expect from each, and how the eval will check it. It recommends running the fixed steps in code and keeping the models for extraction, spotting injected instructions and the summary, which should bring the cost to about half a cent per invoice.
+
 ## Acumatica
 
 The Acumatica backend uses the contract-based REST API on the Default endpoint. It logs in at `/entity/auth/login`, sends and reads values wrapped as `{"value": ...}`, escapes quotes in OData filters, logs in again once on a 401, and logs out when it closes. It reads `Vendor`, `PurchaseOrder` (with `$expand=Details`) and `Bill`, and creates bills on hold with a `PUT` to `Bill`.
@@ -307,27 +309,28 @@ Vendor bank details aren't on the Default Vendor entity, so this backend can't c
 ## Layout
 
 ```text
-registry.yaml               tools, roles, approvers, controls, workflows
-knowledge/                  policy docs with frontmatter
-prompts/ap_intake.md        the intake agent's prompt
+registry.yaml                  tools, roles, approvers, controls, workflows
+knowledge/                     policy docs with frontmatter
+prompts/ap_intake.md           the intake agent's prompt
 src/governed_erp_mcp/
-  server.py                 MCP server, role filtering, audited tools
-  matching.py               the 3-way match
-  grounding.py              checks an extraction against its source document
-  documents.py              source documents, stored by hash
-  approvals.py              approval queue
-  sealing.py                bank numbers: comparison and keyed hashes
-  gate.py                   approval rules used by apctl
-  cli.py                    apctl
-  audit.py                  hash-chained audit log
-  knowledge.py              BM25 search, stale and conflict checks
-  registry.py               registry loader and checks
-  erp/                      ERP interface, SQLite mock, seed data, Acumatica adapter
-agent/run_intake.py         the intake agent on the Claude Agent SDK
-evals/                      scenario specs, cases.jsonl, the Inspect task
-samples/invoices/           rendered invoices, one per eval case
-docs/threat-model.md        each risk, the control that stops it and the test that proves it
-docs/demo-script.md         a 3-4 minute walkthrough
+  server.py                    MCP server, role filtering, audited tools
+  matching.py                  the 3-way match
+  grounding.py                 checks an extraction against its source document
+  documents.py                 source documents, stored by hash
+  approvals.py                 approval queue
+  sealing.py                   bank numbers: comparison and keyed hashes
+  gate.py                      approval rules used by apctl
+  cli.py                       apctl
+  audit.py                     hash-chained audit log
+  knowledge.py                 BM25 search, stale and conflict checks
+  registry.py                  registry loader and checks
+  erp/                         ERP interface, SQLite mock, seed data, Acumatica adapter
+agent/run_intake.py            the intake agent on the Claude Agent SDK
+evals/                         scenario specs, cases.jsonl, the Inspect task
+samples/invoices/              rendered invoices, one per eval case
+docs/threat-model.md           each risk, the control that stops it and the test that proves it
+docs/model-evaluation-plan.md  which model does each step, and how the eval decides
+docs/demo-script.md            a 3-4 minute walkthrough
 ```
 
 ## What I'd change for production
