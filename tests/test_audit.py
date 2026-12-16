@@ -45,6 +45,14 @@ def test_bank_numbers_are_masked_before_writing(audit):
     assert audit.verify().ok
 
 
+def test_document_ids_survive_masking(audit):
+    """A SHA-256 in hex often has 8 digits in a row; the ID must still come through whole."""
+    doc_id = "sha256:172db6c22b61c224dada28d012f8c542aac15bf0014aa17c58021660fc22f8ce"
+    entry = audit.append("document", actor="intake", document_id=doc_id, note=f"stored {doc_id}; acct 2209987731")
+    assert entry["document_id"] == doc_id
+    assert entry["note"] == f"stored {doc_id}; acct ****7731"
+
+
 def test_modified_entry_is_named(audit):
     for i in range(5):
         audit.append("tool_call", actor="a", n=i)

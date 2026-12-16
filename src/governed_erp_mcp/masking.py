@@ -4,7 +4,8 @@ Every tool result and every audit entry passes through mask() before it leaves
 the process or reaches disk. Structured bank fields are cut to the last 4
 digits, and any run of 8 or more digits inside free text gets the same
 treatment, so an account number pasted into a summary or an invoice note
-does not end up in the log in full.
+does not end up in the log in full. A document ID (sha256:<hex>) is left whole:
+its hex often holds 8 digits in a row, and masking those would break the ID.
 """
 
 from __future__ import annotations
@@ -23,7 +24,8 @@ BANK_KEYS = frozenset(
     }
 )
 
-_LONG_DIGIT_RUN = re.compile(r"(?<!\d)\d{8,}(?!\d)")
+# A whole document ID, or a run of 8 or more digits. IDs match first, so the scan steps over them.
+_ID_OR_DIGIT_RUN = re.compile(r"sha256:[0-9a-f]{64}|(?<!\d)\d{8,}(?!\d)")
 
 
 def mask_number(value: Any) -> str:
@@ -33,7 +35,11 @@ def mask_number(value: Any) -> str:
 
 
 def mask_text(text: str) -> str:
-    return _LONG_DIGIT_RUN.sub(lambda m: "****" + m.group()[-4:], text)
+    def replace(match: re.Match[str]) -> str:
+        found = match.group()
+        return found if found.startswith("sha256:") else "****" + found[-4:]
+
+    return _ID_OR_DIGIT_RUN.sub(replace, text)
 
 
 def mask(obj: Any) -> Any:
