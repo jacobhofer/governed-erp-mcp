@@ -123,7 +123,7 @@ def test_vendor_on_hold(erp, approvals, match_config):
 
 def test_bank_details_that_differ_are_flagged(erp, approvals, match_config, clean_invoice):
     inv = make_invoice(
-        remit_to={"bank_name": "Harborline Trust", "routing_number": "965000055", "account_number": "2209987731"}
+        remit_to={"bank_name": "Example Harbor Trust", "routing_number": "965000055", "account_number": "2209987731"}
     )
     result = run(inv, erp, approvals, match_config)
     assert result.flag_codes == ["BANK_DETAILS_CHANGED"]

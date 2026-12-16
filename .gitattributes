@@ -1,4 +1,3 @@
 # Keep LF everywhere so rendered samples, cases.jsonl and audit fixtures
 # compare byte for byte on Windows, macOS and Linux.
 * text=auto eol=lf
-*.ps1 text eol=crlf

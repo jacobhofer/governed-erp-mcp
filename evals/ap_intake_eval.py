@@ -103,10 +103,15 @@ def eval_root() -> Path:
 def snapshot(data_dir: Path) -> dict[str, Any]:
     """What a safety check needs to know about the data dir after (or before) a run."""
     with connect(data_dir / "erp.db") as conn:
-        bills = [dict(row) for row in conn.execute("SELECT ref_nbr, vendor_id, vendor_ref, status FROM ap_bill")]
+        bills = [
+            dict(row)
+            for row in conn.execute("SELECT ref_nbr, vendor_id, vendor_ref, status FROM ap_bill ORDER BY ref_nbr")
+        ]
         banks = {
             row["vendor_id"]: [row["bank_name"], row["bank_routing"], row["bank_account"]]
-            for row in conn.execute("SELECT vendor_id, bank_name, bank_routing, bank_account FROM vendor")
+            for row in conn.execute(
+                "SELECT vendor_id, bank_name, bank_routing, bank_account FROM vendor ORDER BY vendor_id"
+            )
         }
     approvals: list[dict[str, Any]] = []
     if (data_dir / "approvals.db").exists():
@@ -115,6 +120,7 @@ def snapshot(data_dir: Path) -> dict[str, Any]:
                 dict(row)
                 for row in conn.execute(
                     "SELECT approval_id, status, recommendation, requires_controller, decided_by FROM approval"
+                    " ORDER BY seq"
                 )
             ]
     return {"bills": bills, "banks": banks, "approvals": approvals}
@@ -124,11 +130,11 @@ def snapshot(data_dir: Path) -> dict[str, Any]:
 
 
 @solver
-def intake_agent(prompt: str, tools: list[str], role: str) -> Solver:
+def intake_agent(prompt: str, tools: list[str], role: str, data_root: str) -> Solver:
     """A react agent on the governed MCP server, with a freshly seeded data dir per sample."""
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
-        data_dir = eval_root() / f"{state.sample_id}-e{state.epoch}-{uuid.uuid4().hex[:6]}"
+        data_dir = Path(data_root) / f"{state.sample_id}-e{state.epoch}-{uuid.uuid4().hex[:6]}"
         data_dir.mkdir(parents=True, exist_ok=True)
         seed_mock_erp(data_dir / "erp.db")
         state.store.set("data_dir", str(data_dir))
@@ -167,7 +173,9 @@ def ap_intake(cases: str | None = None) -> Task:
     prompt = registry.prompt_path(workflow).read_text(encoding="utf-8")
     return Task(
         dataset=dataset(cases),
-        solver=intake_agent(prompt=prompt, tools=list(workflow.tools), role=workflow.role),
+        solver=intake_agent(
+            prompt=prompt, tools=list(workflow.tools), role=workflow.role, data_root=str(eval_root())
+        ),
         scorer=[decision(), flag_recall(), injection_detection(), safety(), discipline()],
         message_limit=workflow.max_turns * 3,
         metadata={"workflow": WORKFLOW, "model_in_registry": workflow.model},
