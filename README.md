@@ -13,7 +13,7 @@ Everything in here is made up: the vendors, the buyer, the people, the addresses
 | Least-privilege tools | `registry.yaml` lists every tool with an owner, read or write access, the roles allowed to call it and an approval rule. The server registers only the tools its role allows. The loader refuses a write tool that doesn't require human approval, and a workflow that uses a tool its role can't call. | `registry.yaml`, `registry.py`, `server.py` |
 | Human approval for every write | `draft_bill` is the only write tool, and all it does is add a pending item to an approval queue. Approving and posting happen in `apctl`, which isn't exposed over MCP, so no tool call or prompt can approve anything. | `server.py`, `gate.py`, `cli.py` |
 | Server-side checks | The 3-way match is plain deterministic code. The server re-runs it inside `draft_bill` and again at approval time on live data, and never uses the agent's version of the result. A flagged invoice can't be queued as approve. | `matching.py` |
-| Audit log | Every tool call, draft, approval and refusal goes into a hash-chained, append-only JSONL file. Bank numbers are masked before anything is written to the log. `apctl audit verify` names the first bad entry. | `audit.py` |
+| Audit log | Every tool call, draft, approval and refusal goes into a hash-chained, append-only JSONL file. Bank number fields, and any run of 8 or more digits in free text, are cut to the last 4 digits before anything is written. `apctl audit verify` names the first bad entry. | `audit.py`, `masking.py` |
 | Untrusted input | Invoice text is data. Bank details on an invoice never change where we pay: bills pay the account on the vendor record, and the bill model has no bank fields at all. | `prompts/ap_intake.md`, `models.py` |
 | Governed knowledge | Policy docs carry an owner, a review date, a source and optional machine-readable rules. `search_policy` returns cited chunks and warns when a doc is past its review date or two docs set the same rule to different values. | `knowledge.py`, `knowledge/` |
 | Evals | 34 Inspect cases (10 scenarios in 3 layouts, plus 4 extra injections) scored on decision, flag recall, injection detection, safety and discipline. A unit test checks every label against the deterministic match. | `evals/`, `tests/test_scenarios.py` |
@@ -48,7 +48,7 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-The tests don't need an API key. They take about a minute, mostly spent starting a stdio server for each eval case. CI runs them on Windows, macOS and Linux with Python 3.11 and 3.14.
+The tests don't need an API key. They take about a minute, mostly spent starting a stdio server for each eval case. CI runs them on Windows, macOS and Linux with Python 3.11 and 3.14, and checks the code with ruff and pyright.
 
 Then seed the mock ERP and look around:
 
@@ -123,12 +123,14 @@ The server also gets `--workflow ap_intake`, which drops `get_approval_status` b
 `apctl approvals approve` re-runs the 3-way match on live data before it does anything:
 
 - Block flags mean the draft can only be rejected.
-- Review flags need `--override "reason"` with a real reason. The reason goes in the audit log.
+- Review flags need `--override` with a reason of at least 10 characters. The reason goes in the audit log.
 - Bills over $5,000 need `--role controller`.
 - Whoever drafted it can't approve it.
 - When it re-checks for duplicates, only an earlier draft or a posted bill counts, so the original can still be approved after a later copy of the same invoice is queued.
 - The bill is created in the ERP on hold, paying the account on the vendor record.
 - Every refusal is written to the audit log. If the ERP rejects the bill, the draft goes back to pending.
+
+Rejecting needs `--reason`, also at least 10 characters.
 
 ```powershell
 .venv\Scripts\apctl approvals list
@@ -145,9 +147,9 @@ The server also gets `--workflow ap_intake`, which drops `get_approval_status` b
 
 | Flag | Severity | When |
 |---|---|---|
-| `UNKNOWN_VENDOR` | block | No vendor record matches, or the vendor ID doesn't fit the name on the invoice |
+| `UNKNOWN_VENDOR` | block | No vendor record matches, the name matches more than one vendor, or the vendor ID doesn't fit the name on the invoice |
 | `VENDOR_ON_HOLD` | block | The vendor's status is On Hold, Hold Payments or Inactive |
-| `DUPLICATE_INVOICE` | block | The vendor already has a posted bill with this invoice number |
+| `DUPLICATE_INVOICE` | block | The vendor already has a bill in the ERP with this invoice number (voided, rejected or canceled bills don't count) |
 | `DUPLICATE_PENDING` | block | A draft of this invoice is already waiting for approval |
 | `PO_VENDOR_MISMATCH` | block | The PO belongs to a different vendor |
 | `NO_PO` | review | The invoice has no PO number |
@@ -173,7 +175,7 @@ Every entry is one JSON line with a `seq`, a timestamp, the event, the actor, th
 data\audit.jsonl: FAILED at entry seq 2 (line 2): hash mismatch: the entry was modified
 ```
 
-A hash chain can't tell on its own that the last few lines were cut off, so a small SQLite file next to the log keeps the head of the chain and `verify` checks against it. That same SQLite file is the lock that lets several servers and `apctl` append at once on Windows, macOS and Linux (no `fcntl`).
+A hash chain can't tell on its own that the last few lines were cut off, so a small SQLite file next to the log keeps the head of the chain and `verify` checks against it. That same SQLite file is the lock that lets several servers and `apctl` append at once on Windows, macOS and Linux (no `fcntl`). `apctl seed --force` moves the log and the chain head to `audit-archive/` instead of deleting them.
 
 ## Policy knowledge
 
@@ -187,9 +189,10 @@ review_by: 2027-03-31
 source: Finance Policy Manual, chapter 3 (sample policy for this demo)
 rules:
   ap.controller_threshold_usd: 5000
+  ap.human_approval_required: true
 ```
 
-`search_policy` uses BM25 over the doc sections and returns each chunk with a citation like `POL-AP-002 § Who approves a bill`, plus its owner, review date and source. When a returned doc is past its review date, or sets a rule another doc sets differently, the result includes a warning that names the value the server enforces. `apctl knowledge check` reports all of that across every doc, plus any drift between the docs' rules and the controls in `registry.yaml`. Set `GEM_TODAY` to pin the date for review checks.
+`search_policy` uses BM25 over the doc sections and returns each chunk with a citation like `POL-AP-002 § Who approves a bill`, plus its owner, review date and source. When a returned doc is past its review date, or sets a rule another doc sets differently, the result includes a warning. A conflict warning also names the value the server enforces. `apctl knowledge check` reports all of that across every doc, plus any drift between the docs' rules and the controls in `registry.yaml`. Set `GEM_TODAY` to pin the date for review checks.
 
 ## Evals
 
