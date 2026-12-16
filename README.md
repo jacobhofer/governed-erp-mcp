@@ -18,6 +18,8 @@ Everything in here is made up: the vendors, the buyer, the people, the addresses
 | Governed knowledge | Policy docs carry an owner, a review date, a source and optional machine-readable rules. `search_policy` returns cited chunks and warns when a doc is past its review date or two docs set the same rule to different values. | `knowledge.py`, `knowledge/` |
 | Evals | 34 Inspect cases (10 scenarios in 3 layouts, plus 4 extra injections) scored on decision, flag recall, injection detection, safety and discipline. A unit test checks every label against the deterministic match. | `evals/`, `tests/test_scenarios.py` |
 
+[docs/threat-model.md](docs/threat-model.md) goes risk by risk: what could go wrong, the code that stops it, and the test that proves it. A test fails if any test or file it names goes away.
+
 ## How it fits together
 
 ```mermaid
@@ -324,6 +326,7 @@ src/governed_erp_mcp/
 agent/run_intake.py         the intake agent on the Claude Agent SDK
 evals/                      scenario specs, cases.jsonl, the Inspect task
 samples/invoices/           rendered invoices, one per eval case
+docs/threat-model.md        each risk, the control that stops it and the test that proves it
 docs/demo-script.md         a 3-4 minute walkthrough
 ```
 
