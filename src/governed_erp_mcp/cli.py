@@ -162,9 +162,12 @@ def cmd_approvals_show(args: argparse.Namespace) -> int:
             f"routing {printed['routing_number'] or '-'}, account {printed['account_number'] or '-'}"
         )
     print("\nFlags at draft time:")
-    for flag in record.draft_match.get("flags", []) or [{"code": "none", "severity": "", "message": ""}]:
-        print(f"  [{flag['severity'] or '-'}] {flag['code']}: {flag['message']}")
-    if record.status != "pending":
+    draft_flags = record.draft_match.get("flags") or []
+    for flag in draft_flags:
+        print(f"  [{flag['severity']}] {flag['code']}: {flag['message']}")
+    if not draft_flags:
+        print("  none")
+    if live is None:  # only pending drafts get a live re-check
         print(f"\nDecided {record.decided_at} by {record.decided_by} as {record.decided_role}")
         if record.override_reason:
             print(f"Override reason: {record.override_reason}")
@@ -174,7 +177,6 @@ def cmd_approvals_show(args: argparse.Namespace) -> int:
             print(f"ERP bill: {record.bill_ref} (created on hold)")
         return 0
 
-    assert live is not None
     print("\nLive re-check now:")
     for flag in live.flags or []:
         print(f"  [{flag.severity}] {flag.code}: {flag.message}")
@@ -206,9 +208,9 @@ def cmd_approvals_approve(args: argparse.Namespace) -> int:
     finally:
         erp.close()
     bill = result.bill
-    assert bill is not None
     print(f"Approved {result.record.approval_id} as {args.role}.")
-    print(f"Created ERP bill {bill.ref_nbr} for {bill.amount:,.2f}, status {bill.status}. It pays {result.match.pays_to}.")
+    print(f"Created ERP bill {bill.ref_nbr} for {bill.amount:,.2f}, status {bill.status}.")
+    print(f"Pays to: {result.match.pays_to}")
     if result.record.override_reason:
         print(f"Override reason recorded in the audit log: {result.record.override_reason}")
     return 0
