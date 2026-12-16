@@ -50,7 +50,7 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-The tests don't need an API key. They take about a minute, mostly spent starting a stdio server for each eval case. CI runs them on Windows, macOS and Linux with Python 3.11 and 3.14, and checks the code with ruff and pyright.
+The tests don't need an API key. They take about a minute, mostly spent starting a stdio server for each eval case. CI runs them on Windows, macOS and Linux with Python 3.11 and 3.14, checks the code with ruff and pyright, and checks its own workflow with actionlint and zizmor.
 
 Then seed the mock ERP and look around:
 

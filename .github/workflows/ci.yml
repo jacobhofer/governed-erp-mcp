@@ -43,6 +43,11 @@ jobs:
       - name: Pyright
         run: pyright
 
+      - name: Workflow checks
+        run: |
+          actionlint
+          zizmor --offline .github
+
   test:
     name: Tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}

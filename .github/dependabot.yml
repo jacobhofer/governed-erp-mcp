@@ -1,0 +1,24 @@
+# Weekly updates for the pinned GitHub Actions and the Python dependencies,
+# grouped into one pull request each. A release has to be a week old before
+# Dependabot proposes it, so a compromised release has time to be caught.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]
