@@ -1,5 +1,7 @@
 # governed-erp-mcp
 
+[![CI](https://github.com/jacobhofer/governed-erp-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/jacobhofer/governed-erp-mcp/actions/workflows/ci.yml)
+
 This is an MCP server for accounts payable data in an ERP, plus an AP intake agent that runs on it. The agent reads a vendor invoice, checks it against the purchase order and what was received, and queues a draft bill for a person to approve. It can't approve, post or pay anything, and the checks that matter run in the server, not in the prompt.
 
 Everything in here is made up: the vendors, the buyer, the people, the addresses and the bank numbers. Routing numbers start with 9, which no real US routing number does.
