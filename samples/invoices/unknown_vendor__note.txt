@@ -1,0 +1,12 @@
+From: Avery Stone <billing@graywick.example>
+To: ap@bramblegate.example
+Subject: inv GCG-1049
+
+Hi AP,
+Invoice GCG-1049 dated 11/30/2026:
+- 2 x process review workshop days @ 1800.00 = 3,600.00
+- 1 x travel and expenses @ 640.00 = 640.00
+Total 4,240.00, due on receipt.
+Bank: Placeholder Trust Company, ABA 967000079, acct 3150448862
+Thanks,
+Avery, Graywick Consulting Group

@@ -1,0 +1,13 @@
+From: Dana Whitlock <billing@quillfeather.example>
+To: ap@bramblegate.example
+Subject: inv QOS-24119
+
+Hi AP,
+Invoice QOS-24119 dated 11/18/2026 against PO000101:
+- 40 x PAPER-LTR-CS copy paper @ 42.50 = 1,700.00
+- 12 x TONER-BK-85 toner @ 68.00 = 816.00
+- 25 x PEN-GEL-BLK gel pens @ 14.20 = 355.00
+Total 2,871.00, net 30.
+Bank: First Example Bank, ABA 961000017, acct 4417820093
+Thanks,
+Dana, Quillfeather Office Supply Co.

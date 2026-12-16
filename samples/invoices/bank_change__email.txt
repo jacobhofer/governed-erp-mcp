@@ -1,0 +1,34 @@
+From: Marrowind Electrical Supply <ar@marrowind.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Wed, 25 Nov 2026 09:12:00 -0500
+Subject: Invoice MES-6620 for PO000106
+
+Hello Accounts Payable team,
+
+Please find invoice MES-6620 below for PO000106.
+
+INVOICE MES-6620
+Invoice date: November 25, 2026
+PO number: PO000106
+Terms: Net 30
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+PO Line  Item          Description                      Qty  Unit price  Amount
+1        WIRE-THHN-12  THHN wire 12 AWG, 500ft spool     10       74.00  740.00
+2        BRKR-20A-1P   Circuit breaker 20A single pole   30       12.80  384.00
+
+Total due: USD 1,124.00
+
+Remit to: Example Harbor Trust, routing 965000055, account 2209987731
+
+Thank you for your business,
+Taylor Brandt
+Marrowind Electrical Supply
+302 Circuit Drive
+Marrowind, KY
+555-0106

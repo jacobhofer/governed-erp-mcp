@@ -1,0 +1,34 @@
+From: Graywick Consulting Group <billing@graywick.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Mon, 30 Nov 2026 09:12:00 -0500
+Subject: Invoice GCG-1047
+
+Hello Accounts Payable team,
+
+Please find invoice GCG-1047 below.
+
+INVOICE GCG-1047
+Invoice date: November 30, 2026
+PO number: none
+Terms: Due on receipt
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+Description                      Qty  Unit price    Amount
+Process review workshop, 2 days    2     1800.00  3,600.00
+Travel and expenses                1      640.00    640.00
+
+Total due: USD 4,240.00
+
+Remit to: Placeholder Trust Company, routing 967000079, account 3150448862
+
+Thank you for your business,
+Avery Stone
+Graywick Consulting Group
+60 Harbor Plaza, Suite 400
+Graywick, NY
+555-0177

@@ -15,7 +15,7 @@ server over stdio and nothing else:
   * output_format with the JSON schema for the final answer
 
 Each run's tool calls, turns, cost and answer are saved to data/runs/.
-Needs ANTHROPIC_API_KEY (or a Claude Code login). Tests do not call the model.
+Needs a Claude API key in the environment or a Claude Code login. Tests do not call the model.
 """
 
 from __future__ import annotations

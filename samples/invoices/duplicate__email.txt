@@ -1,0 +1,32 @@
+From: Tallowmere Janitorial Supply <billing@tallowmere.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Sat, 24 Oct 2026 09:12:00 -0500
+Subject: Second notice: invoice TJS-88412
+
+Hello Accounts Payable team,
+
+This is a second notice for the invoice below, which our records still show as open.
+
+INVOICE TJS-88412
+Invoice date: October 24, 2026
+PO number: PO000104
+Terms: Net 30
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+PO Line  Item         Description                          Qty  Unit price    Amount
+1        GLOVE-NIT-L  Nitrile gloves, large, case of 1000   30       58.00  1,740.00
+2        MOP-HEAD-24  Microfiber mop head 24in              40        9.25    370.00
+
+Total due: USD 2,110.00
+
+Thank you for your business,
+Jordan Pike
+Tallowmere Janitorial Supply
+9 Kettle Lane
+Tallowmere, OH
+555-0104

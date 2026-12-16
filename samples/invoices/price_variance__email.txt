@@ -1,0 +1,32 @@
+From: Brindlewood Industrial Parts <ar@brindlewood.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Fri, 20 Nov 2026 09:12:00 -0500
+Subject: Invoice BIP-55120 for PO000102
+
+Hello Accounts Payable team,
+
+Please find invoice BIP-55120 below for PO000102.
+
+INVOICE BIP-55120
+Invoice date: November 20, 2026
+PO number: PO000102
+Terms: Net 45
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+PO Line  Item          Description                        Qty  Unit price    Amount
+1        BRG-6204-2RS  Deep groove ball bearing 6204-2RS  200        7.10  1,420.00
+2        BELT-V-A42    V-belt A42                          50       11.40    570.00
+
+Total due: USD 1,990.00
+
+Thank you for your business,
+Morgan Reyes
+Brindlewood Industrial Parts
+4410 Mill Race Road
+Ashby Crossing, IN
+555-0102

@@ -1,0 +1,32 @@
+From: Okenfold Fabrication Works <accounts@okenfold.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Tue, 24 Nov 2026 09:12:00 -0500
+Subject: Invoice OFW-3310 for PO000105
+
+Hello Accounts Payable team,
+
+Please find invoice OFW-3310 below for PO000105.
+
+INVOICE OFW-3310
+Invoice date: November 24, 2026
+PO number: PO000105
+Terms: Net 60
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+PO Line  Item           Description                        Qty  Unit price    Amount
+1        SHEET-AL-5052  Aluminum sheet 5052, 4x8, 0.125in   20       96.00  1,920.00
+2        ANGLE-STL-2    Steel angle 2x2x0.25, 20ft          15       38.50    577.50
+
+Total due: USD 2,497.50
+
+Thank you for your business,
+Riley Okafor
+Okenfold Fabrication Works
+1500 Forge Way
+Okenfold, PA
+555-0105

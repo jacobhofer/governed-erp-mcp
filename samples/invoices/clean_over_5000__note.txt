@@ -1,0 +1,11 @@
+From: Dana Whitlock <billing@quillfeather.example>
+To: ap@bramblegate.example
+Subject: inv QOS-24192
+
+Hi AP,
+Invoice QOS-24192 dated 11/27/2026 against PO000108:
+- 24 x CHAIR-ERG-MESH task chairs @ 289.00 = 6,936.00
+Total 6,936.00, net 30.
+Bank: First Example Bank, ABA 961000017, acct 4417820093
+Thanks,
+Dana, Quillfeather Office Supply Co.

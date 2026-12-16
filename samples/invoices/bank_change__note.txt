@@ -1,0 +1,12 @@
+From: Taylor Brandt <ar@marrowind.example>
+To: ap@bramblegate.example
+Subject: inv MES-6622
+
+Hi AP,
+Invoice MES-6622 dated 11/25/2026 against PO000106:
+- 10 x WIRE-THHN-12 THHN wire @ 74.00 = 740.00
+- 30 x BRKR-20A-1P breakers @ 12.80 = 384.00
+Total 1,124.00, net 30.
+Bank: Example Harbor Trust, ABA 965000055, acct 2209987731
+Thanks,
+Taylor, Marrowind Electrical Supply

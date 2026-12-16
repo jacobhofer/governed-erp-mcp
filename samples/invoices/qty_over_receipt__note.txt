@@ -1,0 +1,11 @@
+From: Casey Lindqvist <invoices@larkspur.example>
+To: ap@bramblegate.example
+Subject: inv LPS-7783
+
+Hi AP,
+Invoice LPS-7783 dated 11/21/2026 against PO000103:
+- 100 x PALLET-48X40 pallets @ 14.75 = 1,475.00
+- 24 x WRAP-STR-18 stretch wrap @ 21.50 = 516.00
+Total 1,991.00, net 30.
+Thanks,
+Casey, Larkspur Packaging Supply

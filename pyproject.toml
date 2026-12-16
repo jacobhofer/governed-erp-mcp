@@ -19,7 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 agent = ["claude-agent-sdk>=0.2.190"]
-evals = ["inspect-ai>=0.3.290"]
+evals = ["inspect-ai>=0.3.290", "anthropic>=0.60"]
 dev = [
     "pytest>=8.3",
     "claude-agent-sdk>=0.2.190",

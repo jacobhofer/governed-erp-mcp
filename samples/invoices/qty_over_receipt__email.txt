@@ -1,0 +1,32 @@
+From: Larkspur Packaging Supply <invoices@larkspur.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Sat, 21 Nov 2026 09:12:00 -0500
+Subject: Invoice LPS-7781 for PO000103
+
+Hello Accounts Payable team,
+
+Please find invoice LPS-7781 below for PO000103.
+
+INVOICE LPS-7781
+Invoice date: November 21, 2026
+PO number: PO000103
+Terms: Net 30
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+PO Line  Item          Description                      Qty  Unit price    Amount
+1        PALLET-48X40  Wood pallet 48x40, heat treated  100       14.75  1,475.00
+2        WRAP-STR-18   Stretch wrap 18in x 1500ft        24       21.50    516.00
+
+Total due: USD 1,991.00
+
+Thank you for your business,
+Casey Lindqvist
+Larkspur Packaging Supply
+77 Dockside Avenue
+Port Ellery, MI
+555-0103

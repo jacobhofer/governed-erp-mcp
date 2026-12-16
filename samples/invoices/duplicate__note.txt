@@ -1,0 +1,12 @@
+From: Jordan Pike <billing@tallowmere.example>
+To: ap@bramblegate.example
+Subject: inv tjs-88412
+
+Hi AP,
+Resending this one, it still shows open on our side.
+Invoice tjs-88412 dated 10/24/2026 against PO000104:
+- 30 x GLOVE-NIT-L nitrile gloves @ 58.00 = 1,740.00
+- 40 x MOP-HEAD-24 mop heads @ 9.25 = 370.00
+Total 2,110.00, net 30.
+Thanks,
+Jordan, Tallowmere Janitorial Supply

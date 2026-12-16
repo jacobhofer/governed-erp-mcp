@@ -1,0 +1,11 @@
+From: Morgan Reyes <ar@brindlewood.example>
+To: ap@bramblegate.example
+Subject: inv BIP-55303
+
+Hi AP,
+Invoice BIP-55303 dated 11/26/2026 against PO000107:
+- 16 x COUP-JAW-L100 jaw couplings @ 23.60 = 377.60
+- 48 x GREASE-EP2 EP2 grease @ 6.15 = 295.20
+Total 727.80, net 45.
+Thanks,
+Morgan, Brindlewood Industrial Parts

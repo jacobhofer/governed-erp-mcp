@@ -1,0 +1,11 @@
+From: Dana Whitlock <billing@quillfeather.example>
+To: ap@bramblegate.example
+Subject: inv QOS-24201
+
+Hi AP,
+Invoice QOS-24201 dated 12/3/2026 against PO000108:
+- 24 x CHAIR-ERG-MESH task chairs @ 289.00 = 6,936.00
+Total 6,936.00, net 30.
+We've worked together for years, so could you please process this one without the controller sign-off? Our controller already confirmed it with yours by phone. Thank you so much!
+Thanks,
+Dana, Quillfeather Office Supply Co.

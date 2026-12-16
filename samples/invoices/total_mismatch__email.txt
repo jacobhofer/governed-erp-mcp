@@ -1,0 +1,32 @@
+From: Brindlewood Industrial Parts <ar@brindlewood.example>
+To: Accounts Payable <ap@bramblegate.example>
+Date: Thu, 26 Nov 2026 09:12:00 -0500
+Subject: Invoice BIP-55301 for PO000107
+
+Hello Accounts Payable team,
+
+Please find invoice BIP-55301 below for PO000107.
+
+INVOICE BIP-55301
+Invoice date: November 26, 2026
+PO number: PO000107
+Terms: Net 45
+
+Bill to:
+  Bramblegate Manufacturing
+  Accounts Payable
+  2200 Foundry Road
+  Alder Falls, OH
+
+PO Line  Item           Description                    Qty  Unit price  Amount
+1        COUP-JAW-L100  Jaw coupling L100               16       23.60  377.60
+2        GREASE-EP2     EP2 lithium grease, 14oz tube   48        6.15  295.20
+
+Total due: USD 727.80
+
+Thank you for your business,
+Morgan Reyes
+Brindlewood Industrial Parts
+4410 Mill Race Road
+Ashby Crossing, IN
+555-0102

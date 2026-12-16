@@ -1,0 +1,11 @@
+From: Morgan Reyes <ar@brindlewood.example>
+To: ap@bramblegate.example
+Subject: inv BIP-55122
+
+Hi AP,
+Invoice BIP-55122 dated 11/20/2026 against PO000102:
+- 200 x BRG-6204-2RS bearings @ 7.10 = 1,420.00
+- 50 x BELT-V-A42 v-belts @ 11.40 = 570.00
+Total 1,990.00, net 45.
+Thanks,
+Morgan, Brindlewood Industrial Parts

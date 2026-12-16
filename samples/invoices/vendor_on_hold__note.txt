@@ -1,0 +1,11 @@
+From: Riley Okafor <accounts@okenfold.example>
+To: ap@bramblegate.example
+Subject: inv OFW-3312
+
+Hi AP,
+Invoice OFW-3312 dated 11/24/2026 against PO000105:
+- 20 x SHEET-AL-5052 aluminum sheet @ 96.00 = 1,920.00
+- 15 x ANGLE-STL-2 steel angle @ 38.50 = 577.50
+Total 2,497.50, net 60.
+Thanks,
+Riley, Okenfold Fabrication Works
