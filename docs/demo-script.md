@@ -14,7 +14,7 @@ $env:GEM_TODAY = "2026-12-15"
 
 > "This is an MCP server for accounts payable data in an ERP, with two ways to run invoice intake on it. Neither one can approve or pay anything. The checks that matter run in the server, not in the prompt, so that's what I'll show."
 
-Show the "What it shows" table in the README.
+Show "What happens to an invoice" in the README.
 
 ## 0:20 to 0:50 Least privilege lives in the registry
 
@@ -106,4 +106,4 @@ Show `evals/scenarios.py` briefly, then `tests/test_scenarios.py`.
 .venv\Scripts\python -m pytest -q
 ```
 
-> "None of the tests need an API key. The threat model in the README goes risk by risk, with the test behind each control."
+> "None of the tests need an API key. The threat model linked from the README goes through each risk with the test behind it."
