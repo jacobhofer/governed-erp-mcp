@@ -28,7 +28,7 @@ dev = [
     "anthropic>=2.21",
     "inspect-ai>=0.3.290",
     # Pinned so a new release can't change what CI reports.
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "pyright[nodejs]==1.1.414",
     "actionlint-py==1.7.12.25",
     "zizmor==1.33.1",
